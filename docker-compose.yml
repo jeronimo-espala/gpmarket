@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: gpmarket-postgres
+    environment:
+      POSTGRES_DB: gpmarket
+      POSTGRES_USER: gpmarket
+      POSTGRES_PASSWORD: gpmarket
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gpmarket -d gpmarket"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  # Aplica as migrations de database/migrations e encerra.
+  flyway:
+    image: flyway/flyway:11
+    container_name: gpmarket-flyway
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/gpmarket
+      FLYWAY_USER: gpmarket
+      FLYWAY_PASSWORD: gpmarket
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql
+      FLYWAY_VALIDATE_MIGRATION_NAMING: "true"
+    volumes:
+      - ./database/migrations:/flyway/sql:ro
+    command: migrate
+
+volumes:
+  pgdata:

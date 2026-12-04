@@ -1,0 +1,17 @@
+@base = http://localhost:5080
+
+GET {{base}}/api/barracas
+
+###
+POST {{base}}/api/barracas
+Content-Type: application/json
+
+{
+  "nome": "Barraca do Zé",
+  "descricao": "Cadeiras e guarda-sóis em frente ao posto 5",
+  "telefone": "(13) 99999-0000",
+  "praia": "Praia do Gonzaga",
+  "cidade": "Santos",
+  "estado": "SP",
+  "ativa": true
+}
