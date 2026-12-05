@@ -11,6 +11,8 @@ builder.Services.AddDbContext<AppDbContext>(opt =>
 // Repositories e Services
 builder.Services.AddScoped<IBarracaRepository, BarracaRepository>();
 builder.Services.AddScoped<IBarracaService, BarracaService>();
+builder.Services.AddScoped<IAluguelRepository, AluguelRepository>();
+builder.Services.AddScoped<IAluguelService, AluguelService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();

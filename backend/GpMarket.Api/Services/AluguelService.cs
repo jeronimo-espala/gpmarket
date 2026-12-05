@@ -1,0 +1,248 @@
+using System.Security.Cryptography;
+using GpMarket.Api.Data;
+using GpMarket.Api.Dtos;
+using GpMarket.Api.Models;
+using GpMarket.Api.Repositories;
+
+namespace GpMarket.Api.Services;
+
+public class AluguelService(IAluguelRepository repository, IConfiguration config) : IAluguelService
+{
+    private const string CaracteresCodigo = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+    private const int TamanhoCodigo = 10;
+
+    public async Task<Resultado<List<DisponibilidadeItemResponse>>> DisponibilidadeAsync(Guid barracaId)
+    {
+        if (!await repository.BarracaExisteAsync(barracaId))
+            return Resultado<List<DisponibilidadeItemResponse>>.Erro(TipoFalha.NaoEncontrado, "Barraca não encontrada.");
+
+        var itens = await repository.ListarItensAtivosComPrecosAsync(barracaId);
+        var alugadas = await repository.QuantidadesAlugadasAsync(barracaId);
+
+        var resposta = itens.Select(i =>
+        {
+            var alugada = alugadas.GetValueOrDefault(i.Id);
+            var precos = i.Precos
+                .OrderBy(p => p.Modalidade).ThenBy(p => p.DuracaoHoras)
+                .Select(p => new PrecoResponse(p.Id, EnumTextos.Modalidade[p.Modalidade], p.DuracaoHoras, p.Valor))
+                .ToList();
+            return new DisponibilidadeItemResponse(
+                i.Id, i.Nome, i.QuantidadeTotal, alugada, Math.Max(0, i.QuantidadeTotal - alugada), precos);
+        }).ToList();
+
+        return Resultado<List<DisponibilidadeItemResponse>>.Ok(resposta);
+    }
+
+    public async Task<Resultado<AluguelResponse>> CriarAsync(Guid barracaId, CriarAluguelRequest request)
+    {
+        if (!await repository.BarracaExisteAsync(barracaId))
+            return Resultado<AluguelResponse>.Erro(TipoFalha.NaoEncontrado, "Barraca não encontrada.");
+
+        var precos = (await repository.ObterPrecosAsync(request.Itens.Select(i => i.PrecoId)))
+            .ToDictionary(p => p.Id);
+
+        // Consistência dos dados: o preço precisa existir e ser desta barraca.
+        foreach (var linha in request.Itens)
+        {
+            if (!precos.TryGetValue(linha.PrecoId, out var preco))
+                return Resultado<AluguelResponse>.Erro(TipoFalha.Invalido, $"Preço {linha.PrecoId} não encontrado.");
+            if (preco.BarracaItem!.BarracaId != barracaId)
+                return Resultado<AluguelResponse>.Erro(TipoFalha.Invalido, $"Preço {linha.PrecoId} é de outra barraca.");
+        }
+
+        // Regras de negócio que não bloqueiam: viram avisos para o app mostrar.
+        var avisos = new List<string>();
+        var alugadas = await repository.QuantidadesAlugadasAsync(barracaId);
+        var pedidasPorItem = request.Itens
+            .GroupBy(l => precos[l.PrecoId].BarracaItemId)
+            .Select(g => (Item: precos[g.First().PrecoId].BarracaItem!, Quantidade: g.Sum(l => l.Quantidade)));
+        foreach (var (item, quantidade) in pedidasPorItem)
+        {
+            var disponivel = Math.Max(0, item.QuantidadeTotal - alugadas.GetValueOrDefault(item.Id));
+            if (quantidade > disponivel)
+                avisos.Add($"{item.Nome}: pediu {quantidade}, disponíveis {disponivel}.");
+            if (!item.Ativo)
+                avisos.Add($"{item.Nome}: item está inativo.");
+        }
+        foreach (var preco in request.Itens.Select(l => precos[l.PrecoId]).DistinctBy(p => p.Id).Where(p => !p.Ativo))
+            avisos.Add($"{preco.BarracaItem!.Nome}: a opção de preço '{Descrever(preco)}' está inativa.");
+
+        var agora = DateTime.UtcNow;
+        var aluguel = new Aluguel
+        {
+            Id = Guid.NewGuid(),
+            BarracaId = barracaId,
+            CodigoAcesso = await GerarCodigoAcessoAsync(),
+            ClienteNome = Limpar(request.ClienteNome),
+            ClienteTelefone = Limpar(request.ClienteTelefone),
+            Status = StatusAluguel.Ativo,
+            IniciadoEm = agora,
+            CriadoEm = agora,
+            AtualizadoEm = agora,
+            Itens = request.Itens.Select(l =>
+            {
+                var preco = precos[l.PrecoId];
+                return new AluguelItem
+                {
+                    Id = Guid.NewGuid(),
+                    BarracaItemId = preco.BarracaItemId,
+                    Quantidade = l.Quantidade,
+                    Modalidade = preco.Modalidade,
+                    DuracaoHoras = preco.DuracaoHoras,
+                    ValorTabela = preco.Valor,
+                    ValorUnitario = l.ValorUnitario ?? preco.Valor,
+                };
+            }).ToList()
+        };
+
+        await repository.AdicionarAsync(aluguel);
+
+        // Os itens recém-criados não têm o BarracaItem carregado: preenche para a resposta.
+        foreach (var item in aluguel.Itens)
+            item.BarracaItem = precos.Values.First(p => p.BarracaItemId == item.BarracaItemId).BarracaItem;
+
+        return Resultado<AluguelResponse>.Ok(ToResponse(aluguel, avisos));
+    }
+
+    public async Task<Resultado<List<AluguelResponse>>> ListarAsync(Guid barracaId, string? status)
+    {
+        StatusAluguel? filtro = null;
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var encontrado = EnumTextos.StatusAluguel.FirstOrDefault(p => p.Value == status.Trim().ToLowerInvariant());
+            if (encontrado.Value is null)
+                return Resultado<List<AluguelResponse>>.Erro(TipoFalha.Invalido,
+                    "Status inválido. Use: " + string.Join(", ", EnumTextos.StatusAluguel.Values) + ".");
+            filtro = encontrado.Key;
+        }
+
+        if (!await repository.BarracaExisteAsync(barracaId))
+            return Resultado<List<AluguelResponse>>.Erro(TipoFalha.NaoEncontrado, "Barraca não encontrada.");
+
+        var alugueis = await repository.ListarAsync(barracaId, filtro);
+        return Resultado<List<AluguelResponse>>.Ok(alugueis.Select(a => ToResponse(a)).ToList());
+    }
+
+    public async Task<AluguelResponse?> ObterAsync(Guid id)
+    {
+        var aluguel = await repository.ObterPorIdAsync(id);
+        return aluguel is null ? null : ToResponse(aluguel);
+    }
+
+    public async Task<Resultado<AluguelResponse>> FinalizarAsync(Guid id, FinalizarAluguelRequest request)
+    {
+        var aluguel = await repository.ObterPorIdAsync(id);
+        if (aluguel is null)
+            return Resultado<AluguelResponse>.Erro(TipoFalha.NaoEncontrado, "Aluguel não encontrado.");
+        if (aluguel.Status != StatusAluguel.Ativo)
+            return Resultado<AluguelResponse>.Erro(TipoFalha.Conflito,
+                $"Aluguel já está {EnumTextos.StatusAluguel[aluguel.Status]}.");
+
+        var agora = DateTime.UtcNow;
+        aluguel.Status = StatusAluguel.Finalizado;
+        aluguel.FinalizadoEm = agora;
+        // Valor negociado com o cliente, ou o calculado pela regra.
+        aluguel.ValorTotal = request.ValorTotal ?? CalculoAluguel.ValorTotal(aluguel.Itens, aluguel.IniciadoEm, agora);
+        aluguel.AtualizadoEm = agora;
+
+        await repository.AtualizarAsync(aluguel);
+        return Resultado<AluguelResponse>.Ok(ToResponse(aluguel));
+    }
+
+    public async Task<Resultado<AluguelResponse>> CancelarAsync(Guid id)
+    {
+        var aluguel = await repository.ObterPorIdAsync(id);
+        if (aluguel is null)
+            return Resultado<AluguelResponse>.Erro(TipoFalha.NaoEncontrado, "Aluguel não encontrado.");
+        if (aluguel.Status != StatusAluguel.Ativo)
+            return Resultado<AluguelResponse>.Erro(TipoFalha.Conflito,
+                $"Aluguel já está {EnumTextos.StatusAluguel[aluguel.Status]}.");
+
+        var agora = DateTime.UtcNow;
+        aluguel.Status = StatusAluguel.Cancelado;
+        aluguel.FinalizadoEm = agora;
+        aluguel.ValorTotal = null;
+        aluguel.AtualizadoEm = agora;
+
+        await repository.AtualizarAsync(aluguel);
+        return Resultado<AluguelResponse>.Ok(ToResponse(aluguel));
+    }
+
+    public async Task<Resultado<AluguelPublicoResponse>> ObterPublicoAsync(string codigoAcesso)
+    {
+        var aluguel = await repository.ObterPorCodigoAcessoAsync(codigoAcesso);
+        if (aluguel is null)
+            return Resultado<AluguelPublicoResponse>.Erro(TipoFalha.NaoEncontrado, "Aluguel não encontrado.");
+        if (aluguel.Status != StatusAluguel.Ativo)
+            return Resultado<AluguelPublicoResponse>.Erro(TipoFalha.Expirado, "Este aluguel já foi encerrado.");
+
+        var itens = aluguel.Itens.Select(i => new AluguelPublicoItemResponse(
+            i.BarracaItem!.Nome, i.Quantidade, EnumTextos.Modalidade[i.Modalidade], i.DuracaoHoras, i.ValorUnitario)).ToList();
+
+        return Resultado<AluguelPublicoResponse>.Ok(new AluguelPublicoResponse(
+            aluguel.Barraca!.Nome, aluguel.Barraca.Praia, EnumTextos.StatusAluguel[aluguel.Status],
+            aluguel.Latitude is not null, itens));
+    }
+
+    public async Task<Resultado<bool>> RegistrarLocalizacaoAsync(string codigoAcesso, LocalizacaoRequest request)
+    {
+        var aluguel = await repository.ObterPorCodigoAcessoAsync(codigoAcesso);
+        if (aluguel is null)
+            return Resultado<bool>.Erro(TipoFalha.NaoEncontrado, "Aluguel não encontrado.");
+        if (aluguel.Status != StatusAluguel.Ativo)
+            return Resultado<bool>.Erro(TipoFalha.Expirado, "Este aluguel já foi encerrado.");
+
+        var agora = DateTime.UtcNow;
+        aluguel.Latitude = request.Latitude;
+        aluguel.Longitude = request.Longitude;
+        aluguel.PrecisaoMetros = request.PrecisaoMetros;
+        aluguel.LocalizacaoOrigem = OrigemLocalizacao.Cliente;
+        aluguel.LocalizacaoEm = agora;
+        aluguel.AtualizadoEm = agora;
+
+        await repository.AtualizarAsync(aluguel);
+        return Resultado<bool>.Ok(true);
+    }
+
+    private async Task<string> GerarCodigoAcessoAsync()
+    {
+        // 57^10 combinações: colisão é improvável, mas confere mesmo assim.
+        string codigo;
+        do codigo = RandomNumberGenerator.GetString(CaracteresCodigo, TamanhoCodigo);
+        while (await repository.CodigoAcessoExisteAsync(codigo));
+        return codigo;
+    }
+
+    private string LinkCliente(string codigoAcesso) =>
+        (config["Aluguel:LinkClienteBase"] ?? "").TrimEnd('/') + "/" + codigoAcesso;
+
+    private static string? Limpar(string? texto) =>
+        string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
+
+    private static string Descrever(BarracaPreco p) =>
+        p.Modalidade == ModalidadeCobranca.Periodo ? $"período de {p.DuracaoHoras}h" : EnumTextos.Modalidade[p.Modalidade];
+
+    private AluguelResponse ToResponse(Aluguel a, List<string>? avisos = null)
+    {
+        // Ativo: quanto daria se finalizasse agora. Finalizado: o que a regra deu (para comparar
+        // com o valor cobrado). Cancelado: não se aplica.
+        decimal? calculado = a.Status switch
+        {
+            StatusAluguel.Ativo => CalculoAluguel.ValorTotal(a.Itens, a.IniciadoEm, DateTime.UtcNow),
+            StatusAluguel.Finalizado => CalculoAluguel.ValorTotal(a.Itens, a.IniciadoEm, a.FinalizadoEm!.Value),
+            _ => null
+        };
+
+        var itens = a.Itens.Select(i => new AluguelItemResponse(
+            i.Id, i.BarracaItemId, i.BarracaItem?.Nome ?? "", i.Quantidade,
+            EnumTextos.Modalidade[i.Modalidade], i.DuracaoHoras, i.ValorTabela, i.ValorUnitario)).ToList();
+
+        return new AluguelResponse(
+            a.Id, a.BarracaId, a.CodigoAcesso, LinkCliente(a.CodigoAcesso),
+            a.ClienteNome, a.ClienteTelefone, EnumTextos.StatusAluguel[a.Status],
+            a.Latitude, a.Longitude, a.PrecisaoMetros,
+            a.LocalizacaoOrigem is null ? null : EnumTextos.OrigemLocalizacao[a.LocalizacaoOrigem.Value],
+            a.LocalizacaoEm, a.IniciadoEm, a.FinalizadoEm, a.ValorTotal, calculado,
+            itens, avisos ?? []);
+    }
+}

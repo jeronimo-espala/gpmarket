@@ -15,3 +15,49 @@ Content-Type: application/json
   "estado": "SP",
   "ativa": true
 }
+
+### ---------- Aluguel ----------
+# Ainda não há API de cadastro de itens e preços: insira barraca_itens e
+# barraca_precos pelo banco e copie os ids para as variáveis abaixo.
+@barracaId = 00000000-0000-0000-0000-000000000000
+@precoId = 00000000-0000-0000-0000-000000000000
+@aluguelId = 00000000-0000-0000-0000-000000000000
+@codigoAcesso = XXXXXXXXXX
+
+GET {{base}}/api/barracas/{{barracaId}}/disponibilidade
+
+###
+POST {{base}}/api/barracas/{{barracaId}}/alugueis
+Content-Type: application/json
+
+{
+  "clienteNome": "Ana",
+  "clienteTelefone": "13999990000",
+  "itens": [
+    { "precoId": "{{precoId}}", "quantidade": 3, "valorUnitario": 8.00 }
+  ]
+}
+
+###
+GET {{base}}/api/barracas/{{barracaId}}/alugueis?status=ativo
+
+###
+GET {{base}}/api/alugueis/{{aluguelId}}
+
+###
+POST {{base}}/api/alugueis/{{aluguelId}}/finalizar
+Content-Type: application/json
+
+{ "valorTotal": 70.00 }
+
+###
+POST {{base}}/api/alugueis/{{aluguelId}}/cancelar
+
+### Cliente (página do QR)
+GET {{base}}/api/publico/alugueis/{{codigoAcesso}}
+
+###
+PUT {{base}}/api/publico/alugueis/{{codigoAcesso}}/localizacao
+Content-Type: application/json
+
+{ "latitude": -23.9706, "longitude": -46.3329, "precisaoMetros": 12 }

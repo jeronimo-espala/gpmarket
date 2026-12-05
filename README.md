@@ -58,6 +58,37 @@ dotnet run
 | PUT    | `/api/barracas/{id}`    | Atualiza |
 | DELETE | `/api/barracas/{id}`    | Exclui |
 
+### Endpoints de Aluguel
+
+Fluxo: no app, o dono escolhe os itens (quantidade e opção de preço, podendo editar o
+valor) e cria o aluguel. O app mostra um QR code com o `linkCliente`; o cliente lê com a
+câmera, abre a página web e compartilha a localização do celular. Ao finalizar, a API
+calcula o valor sugerido e o dono pode cobrar outro, negociado com o cliente.
+
+Dono da barraca (app):
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| GET  | `/api/barracas/{barracaId}/disponibilidade` | Itens ativos, quantidade livre e opções de preço |
+| POST | `/api/barracas/{barracaId}/alugueis` | Cria o aluguel e devolve `linkCliente` para o QR. Não bloqueia por falta de unidade ou item/preço inativo: devolve `avisos` |
+| GET  | `/api/barracas/{barracaId}/alugueis?status=ativo` | Lista (`ativo`, `finalizado`, `cancelado`) |
+| GET  | `/api/alugueis/{id}` | Detalhe |
+| POST | `/api/alugueis/{id}/finalizar` | Encerra. Body opcional `{ "valorTotal": 70.00 }` (valor negociado); sem ele, grava o calculado |
+| POST | `/api/alugueis/{id}/cancelar` | Cancela |
+
+Cliente (página web do QR, sem login; responde `410 Gone` quando o aluguel não está mais ativo):
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| GET | `/api/publico/alugueis/{codigoAcesso}` | Resumo (sem nome/telefone do cliente) |
+| PUT | `/api/publico/alugueis/{codigoAcesso}/localizacao` | `{ "latitude", "longitude", "precisaoMetros" }` |
+
+Valor calculado (`Services/CalculoAluguel.cs`): valor unitário × quantidade × unidades de
+tempo iniciadas, no mínimo 1. Hora: 2h10 = 3 horas. Período de 4h usado por 5h = 2 períodos.
+Diária: blocos de 24h.
+
+O endereço base do link fica em `appsettings.json` (`Aluguel:LinkClienteBase`).
+
 ## 3. Mobile
 
 ```bash
