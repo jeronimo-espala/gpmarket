@@ -19,7 +19,7 @@ CREATE TABLE alugueis (
                                           CHECK (status IN ('ativo', 'finalizado', 'cancelado')),
     iniciado_em         timestamptz       NOT NULL,
     finalizado_em       timestamptz,
-    valor_total         numeric(10,2)     CHECK (valor_total >= 0),
+    valor_total         numeric(10,2)     CHECK (valor_total >= 0), -- editável pelo dono ao finalizar
     criado_em           timestamptz       NOT NULL,
     atualizado_em       timestamptz       NOT NULL,
     CONSTRAINT uq_alugueis_codigo_acesso UNIQUE (codigo_acesso),
@@ -34,28 +34,27 @@ CREATE TABLE alugueis (
 
 CREATE INDEX ix_alugueis_barraca_status ON alugueis (barraca_id, status);
 
--- Cada linha é um item (guarda-sol OU cadeira) do aluguel, com o preço copiado de
--- barraca_precos no momento do aluguel: mudar o preço depois não altera aluguéis já feitos.
+-- Cada linha é um item da barraca com a quantidade alugada. valor_tabela é o preço unitário
+-- copiado de barraca_precos no momento do aluguel; valor_unitario é o que foi cobrado
+-- (começa igual e o dono pode editar). Mudar o preço depois não altera aluguéis já feitos.
 -- Um item com histórico de aluguel não pode ser excluído (desative-o); excluir a barraca
--- apaga tudo em cascata. As FKs dos itens são DEFERRABLE INITIALLY DEFERRED para que, na
+-- apaga tudo em cascata. A FK do item é DEFERRABLE INITIALLY DEFERRED para que, na
 -- cascata da barraca, a checagem rode só no fim da transação, depois que os aluguéis
 -- também foram apagados (sem isso o Postgres barra a exclusão da barraca).
 CREATE TABLE aluguel_itens (
-    id                uuid           PRIMARY KEY,
-    aluguel_id        uuid           NOT NULL REFERENCES alugueis (id) ON DELETE CASCADE,
-    guarda_sol_id     uuid           REFERENCES guarda_sois (id) DEFERRABLE INITIALLY DEFERRED,
-    cadeira_praia_id  uuid           REFERENCES cadeiras_praia (id) DEFERRABLE INITIALLY DEFERRED,
-    modalidade        varchar(20)    NOT NULL CHECK (modalidade IN ('hora', 'diaria', 'periodo')),
-    duracao_horas     integer,
-    valor             numeric(10,2)  NOT NULL CHECK (valor >= 0),
-    CONSTRAINT ck_aluguel_itens_um_item CHECK (num_nonnulls(guarda_sol_id, cadeira_praia_id) = 1),
+    id               uuid           PRIMARY KEY,
+    aluguel_id       uuid           NOT NULL REFERENCES alugueis (id) ON DELETE CASCADE,
+    barraca_item_id  uuid           NOT NULL REFERENCES barraca_itens (id) DEFERRABLE INITIALLY DEFERRED,
+    quantidade       integer        NOT NULL CHECK (quantidade > 0),
+    modalidade       varchar(20)    NOT NULL CHECK (modalidade IN ('hora', 'diaria', 'periodo')),
+    duracao_horas    integer,
+    valor_tabela     numeric(10,2)  NOT NULL CHECK (valor_tabela >= 0),
+    valor_unitario   numeric(10,2)  NOT NULL CHECK (valor_unitario >= 0),
     CONSTRAINT ck_aluguel_itens_duracao CHECK (
         (modalidade = 'periodo' AND duracao_horas IS NOT NULL AND duracao_horas > 0)
         OR (modalidade <> 'periodo' AND duracao_horas IS NULL)
-    ),
-    CONSTRAINT uq_aluguel_itens_guarda_sol UNIQUE (aluguel_id, guarda_sol_id),
-    CONSTRAINT uq_aluguel_itens_cadeira_praia UNIQUE (aluguel_id, cadeira_praia_id)
+    )
 );
 
-CREATE INDEX ix_aluguel_itens_guarda_sol ON aluguel_itens (guarda_sol_id);
-CREATE INDEX ix_aluguel_itens_cadeira_praia ON aluguel_itens (cadeira_praia_id);
+CREATE INDEX ix_aluguel_itens_aluguel ON aluguel_itens (aluguel_id);
+CREATE INDEX ix_aluguel_itens_barraca_item ON aluguel_itens (barraca_item_id);

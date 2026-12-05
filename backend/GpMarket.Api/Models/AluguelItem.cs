@@ -1,22 +1,20 @@
 namespace GpMarket.Api.Models;
 
 /// <summary>
-/// Um item (guarda-sol OU cadeira) de um aluguel. Modalidade, duração e valor são
-/// copiados de <see cref="BarracaPreco"/> no momento do aluguel.
+/// Um item da barraca alugado, com a quantidade. Modalidade, duração e <see cref="ValorTabela"/>
+/// são copiados de <see cref="BarracaPreco"/> no momento do aluguel; <see cref="ValorUnitario"/>
+/// é o preço cobrado, que o dono pode editar.
 /// </summary>
 public class AluguelItem
 {
     public Guid Id { get; set; }
     public Guid AluguelId { get; set; }
     public Aluguel? Aluguel { get; set; }
-
-    // Exatamente um dos dois é preenchido.
-    public Guid? GuardaSolId { get; set; }
-    public GuardaSol? GuardaSol { get; set; }
-    public Guid? CadeiraPraiaId { get; set; }
-    public CadeiraPraia? CadeiraPraia { get; set; }
-
+    public Guid BarracaItemId { get; set; }
+    public BarracaItem? BarracaItem { get; set; }
+    public int Quantidade { get; set; }
     public ModalidadeCobranca Modalidade { get; set; }
     public int? DuracaoHoras { get; set; } // só em Modalidade.Periodo
-    public decimal Valor { get; set; }
+    public decimal ValorTabela { get; set; }
+    public decimal ValorUnitario { get; set; }
 }

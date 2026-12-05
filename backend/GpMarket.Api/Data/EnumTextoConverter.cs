@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace GpMarket.Api.Data;
 
 /// <summary>
-/// Grava um enum como o texto usado no banco (ex: TipoItem.GuardaSol ↔ 'guarda_sol').
+/// Grava um enum como o texto usado no banco (ex: ModalidadeCobranca.Diaria ↔ 'diaria').
 /// Os textos precisam bater com os CHECKs das migrations em database/migrations.
 /// </summary>
 public class EnumTextoConverter<T>(IReadOnlyDictionary<T, string> textos)
@@ -15,12 +15,6 @@ public class EnumTextoConverter<T>(IReadOnlyDictionary<T, string> textos)
 
 public static class EnumTextos
 {
-    public static readonly IReadOnlyDictionary<TipoItem, string> TipoItem = new Dictionary<TipoItem, string>
-    {
-        [Models.TipoItem.GuardaSol] = "guarda_sol",
-        [Models.TipoItem.CadeiraPraia] = "cadeira_praia",
-    };
-
     public static readonly IReadOnlyDictionary<ModalidadeCobranca, string> Modalidade = new Dictionary<ModalidadeCobranca, string>
     {
         [ModalidadeCobranca.Hora] = "hora",

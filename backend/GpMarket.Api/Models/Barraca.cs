@@ -18,8 +18,6 @@ public class Barraca
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }
 
-    public List<GuardaSol> GuardaSois { get; set; } = [];
-    public List<CadeiraPraia> CadeirasPraia { get; set; } = [];
-    public List<BarracaPreco> Precos { get; set; } = [];
+    public List<BarracaItem> Itens { get; set; } = [];
     public List<Aluguel> Alugueis { get; set; } = [];
 }
