@@ -16,11 +16,45 @@ Content-Type: application/json
   "ativa": true
 }
 
-### ---------- Aluguel ----------
-# Ainda não há API de cadastro de itens e preços: insira barraca_itens e
-# barraca_precos pelo banco e copie os ids para as variáveis abaixo.
+### ---------- Itens e preços ----------
+# Copie os ids das respostas para as variáveis.
 @barracaId = 00000000-0000-0000-0000-000000000000
+@itemId = 00000000-0000-0000-0000-000000000000
 @precoId = 00000000-0000-0000-0000-000000000000
+
+GET {{base}}/api/barracas/{{barracaId}}/itens
+
+###
+POST {{base}}/api/barracas/{{barracaId}}/itens
+Content-Type: application/json
+
+{ "nome": "Cadeira de praia", "quantidadeTotal": 20, "ativo": true }
+
+###
+PUT {{base}}/api/itens/{{itemId}}
+Content-Type: application/json
+
+{ "nome": "Cadeira de praia", "quantidadeTotal": 25, "ativo": true }
+
+###
+DELETE {{base}}/api/itens/{{itemId}}
+
+###
+POST {{base}}/api/itens/{{itemId}}/precos
+Content-Type: application/json
+
+{ "modalidade": "periodo", "duracaoHoras": 4, "valor": 30.00, "ativo": true }
+
+###
+PUT {{base}}/api/precos/{{precoId}}
+Content-Type: application/json
+
+{ "modalidade": "periodo", "duracaoHoras": 4, "valor": 35.00, "ativo": true }
+
+###
+DELETE {{base}}/api/precos/{{precoId}}
+
+### ---------- Aluguel ----------
 @aluguelId = 00000000-0000-0000-0000-000000000000
 @codigoAcesso = XXXXXXXXXX
 

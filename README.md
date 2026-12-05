@@ -58,6 +58,22 @@ dotnet run
 | PUT    | `/api/barracas/{id}`    | Atualiza |
 | DELETE | `/api/barracas/{id}`    | Exclui |
 
+### Endpoints de Itens e Preços
+
+Itens são genéricos (guarda-sol, cadeira de praia, mesa...) e controlados por quantidade.
+Cada item tem opções de preço por modalidade: `hora`, `diaria` ou `periodo` (com `duracaoHoras`).
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| GET    | `/api/barracas/{barracaId}/itens?apenasAtivos=` | Lista os itens, cada um com seus preços |
+| GET    | `/api/itens/{id}` | Detalhe, com os preços |
+| POST   | `/api/barracas/{barracaId}/itens` | Cria `{ "nome", "quantidadeTotal", "ativo" }`. Nome repetido na barraca: `409` |
+| PUT    | `/api/itens/{id}` | Atualiza |
+| DELETE | `/api/itens/{id}` | Exclui (com os preços). Item já alugado: `409`, desative em vez de excluir |
+| POST   | `/api/itens/{itemId}/precos` | Cria `{ "modalidade", "duracaoHoras", "valor", "ativo" }`. Opção repetida: `409` |
+| PUT    | `/api/precos/{id}` | Atualiza |
+| DELETE | `/api/precos/{id}` | Exclui. Sempre permitido: o aluguel guarda cópia do valor |
+
 ### Endpoints de Aluguel
 
 Fluxo: no app, o dono escolhe os itens (quantidade e opção de preço, podendo editar o
