@@ -119,3 +119,29 @@ localhost visto pelo emulador Android). Para celular físico com Expo Go, use o 
 ```bash
 EXPO_PUBLIC_API_URL=http://192.168.0.10:5080 npm start
 ```
+
+Antes de dar como pronto: `npm run typecheck`.
+
+### Estrutura
+
+- Navegação com **Expo Router**: cada arquivo em `src/app/` é uma tela.
+  - `index.tsx`: escolher a barraca.
+  - `barraca/editar.tsx`: cadastrar a barraca, ou editar quando recebe `?id=`.
+  - `barraca/[id]/`: abas da barraca, que são **Na rua**, **Histórico** e **Tabela** (itens e preços).
+- `src/components/`: peças visuais reutilizáveis (Botao, Campo, Folha, Toldo...).
+- `src/features/`: partes de uma tela específica, como os painéis de edição da tabela.
+- `src/api/`: chamadas à API. `ApiError` traz o status HTTP, para tratar casos como o `409`.
+
+### Identidade visual (`src/theme.ts`)
+
+O tema vem da lona de guarda-sol e da tabela de preços pintada à mão, e foi pensado para
+quem usa o app **na areia, sob sol forte e com uma mão só**:
+
+- Contraste alto. Cores: tinta `#0E2A47`, lona `#FFC21A`, sinal `#D7261E`, areia `#F3EEE4`.
+- Fonte Barlow: Condensed para números e títulos, normal para texto.
+- Ação principal com 64dp, embaixo, no alcance do polegar. Nenhum alvo de toque menor que 48dp.
+- O toldo listrado (`components/Toldo.tsx`) é o elemento de destaque: use com moderação.
+
+### Play Store
+
+App **GpMarket**, package `br.com.gpmarket.app` (definido em `app.json`; **não muda depois de publicar**).

@@ -1,0 +1,42 @@
+import { useEffect } from 'react';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
+import { useFonts } from 'expo-font';
+import { Barlow_400Regular } from '@expo-google-fonts/barlow/400Regular';
+import { Barlow_500Medium } from '@expo-google-fonts/barlow/500Medium';
+import { Barlow_600SemiBold } from '@expo-google-fonts/barlow/600SemiBold';
+import { BarlowCondensed_700Bold } from '@expo-google-fonts/barlow-condensed/700Bold';
+import { BarlowCondensed_800ExtraBold } from '@expo-google-fonts/barlow-condensed/800ExtraBold';
+import { colors } from '../theme';
+
+SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+  const [carregadas, erro] = useFonts({
+    Barlow_400Regular,
+    Barlow_500Medium,
+    Barlow_600SemiBold,
+    BarlowCondensed_700Bold,
+    BarlowCondensed_800ExtraBold,
+  });
+
+  useEffect(() => {
+    if (carregadas || erro) SplashScreen.hideAsync();
+  }, [carregadas, erro]);
+
+  if (!carregadas && !erro) return null;
+
+  return (
+    <>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.areia },
+          animation: 'slide_from_right',
+        }}
+      />
+      <StatusBar style="dark" />
+    </>
+  );
+}
