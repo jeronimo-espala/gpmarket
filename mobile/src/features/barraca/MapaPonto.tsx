@@ -7,9 +7,9 @@ export type Ponto = { latitude: number; longitude: number };
 
 type Props = {
   ponto: Ponto;
-  satelite: boolean;
+  satelite?: boolean;
   /** Arrastar o pino ou tocar no mapa move o ponto. */
-  onMover: (p: Ponto) => void;
+  onMover?: (p: Ponto) => void;
 };
 
 // ~150 m de lado: dá para ver a faixa de areia e o calçadão em volta do pino.
@@ -30,17 +30,17 @@ export function MapaPonto({ ponto, satelite, onMover }: Props) {
       style={StyleSheet.absoluteFill}
       initialRegion={{ ...ponto, ...ZOOM }}
       mapType={satelite ? 'hybrid' : 'standard'}
-      onPress={(e) => onMover(e.nativeEvent.coordinate)}
+      onPress={onMover && ((e) => onMover(e.nativeEvent.coordinate))}
       toolbarEnabled={false}
       rotateEnabled={false}
       pitchEnabled={false}
-      accessibilityLabel="Mapa com o local da barraca. Toque ou arraste o pino para ajustar."
+      accessibilityLabel={onMover ? "Mapa com o ponto marcado. Toque ou arraste o pino para ajustar." : "Mapa com o ponto marcado."}
     >
       <Marker
         coordinate={ponto}
-        draggable
+        draggable={!!onMover}
         pinColor={colors.lona}
-        onDragEnd={(e) => onMover(e.nativeEvent.coordinate)}
+        onDragEnd={onMover && ((e) => onMover(e.nativeEvent.coordinate))}
       />
     </MapView>
   );

@@ -128,6 +128,11 @@ Antes de dar como pronto: `npm run typecheck`.
   - `index.tsx`: escolher a barraca.
   - `barraca/editar.tsx`: cadastrar a barraca, ou editar quando recebe `?id=`.
   - `barraca/[id]/`: abas da barraca, que são **Na rua**, **Histórico** e **Tabela** (itens e preços).
+  - `aluguel/novo.tsx`: escolher itens, opção de preço e quantidade; o tempo começa a contar ao criar.
+  - `aluguel/[id]/qr.tsx`: QR do `linkCliente` com o brilho da tela no máximo.
+  - `aluguel/[id]/index.tsx`: detalhe, encerrar (com valor combinado) e cancelar.
+- O valor que corre nas fichas é calculado no app (`src/lib/tempo.ts`), com a mesma regra de
+  `CalculoAluguel.cs`: se mudar uma, mude a outra.
 - `src/components/`: peças visuais reutilizáveis (Botao, Campo, Folha, Toldo...).
 - `src/features/`: partes de uma tela específica, como os painéis de edição da tabela.
 - `src/api/`: chamadas à API. `ApiError` traz o status HTTP, para tratar casos como o `409`.

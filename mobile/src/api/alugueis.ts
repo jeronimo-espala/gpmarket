@@ -1,0 +1,72 @@
+import { request } from './http';
+import type { Modalidade } from './itens';
+
+export type StatusAluguel = 'ativo' | 'finalizado' | 'cancelado';
+
+export type AluguelItem = {
+  id: string;
+  barracaItemId: string;
+  nome: string;
+  quantidade: number;
+  modalidade: Modalidade;
+  duracaoHoras: number | null;
+  valorTabela: number;
+  valorUnitario: number;
+};
+
+export type Aluguel = {
+  id: string;
+  barracaId: string;
+  codigoAcesso: string;
+  linkCliente: string;
+  clienteNome: string | null;
+  clienteTelefone: string | null;
+  status: StatusAluguel;
+  latitude: number | null;
+  longitude: number | null;
+  precisaoMetros: number | null;
+  localizacaoOrigem: string | null;
+  localizacaoEm: string | null;
+  iniciadoEm: string;
+  finalizadoEm: string | null;
+  /** Valor cobrado (finalizado). */
+  valorTotal: number | null;
+  /** Ativo: quanto daria se encerrasse agora. Finalizado: o que a regra deu. */
+  valorTotalCalculado: number | null;
+  itens: AluguelItem[];
+  /** Só na criação: problemas que não bloquearam (ex.: pediu mais do que tinha livre). */
+  avisos: string[];
+};
+
+export type OpcaoPreco = { id: string; modalidade: Modalidade; duracaoHoras: number | null; valor: number };
+
+export type Disponibilidade = {
+  barracaItemId: string;
+  nome: string;
+  quantidadeTotal: number;
+  quantidadeAlugada: number;
+  quantidadeDisponivel: number;
+  precos: OpcaoPreco[];
+};
+
+export type NovoAluguel = {
+  clienteNome: string | null;
+  clienteTelefone: string | null;
+  itens: { precoId: string; quantidade: number; valorUnitario: number | null }[];
+};
+
+export const alugueisApi = {
+  disponibilidade: (barracaId: string) =>
+    request<Disponibilidade[]>(`/api/barracas/${barracaId}/disponibilidade`),
+  listar: (barracaId: string, status?: StatusAluguel) =>
+    request<Aluguel[]>(`/api/barracas/${barracaId}/alugueis${status ? `?status=${status}` : ''}`),
+  obter: (id: string) => request<Aluguel>(`/api/alugueis/${id}`),
+  criar: (barracaId: string, dados: NovoAluguel) =>
+    request<Aluguel>(`/api/barracas/${barracaId}/alugueis`, { method: 'POST', body: JSON.stringify(dados) }),
+  finalizar: (id: string, valorTotal: number | null) =>
+    request<Aluguel>(`/api/alugueis/${id}/finalizar`, {
+      method: 'POST',
+      body: JSON.stringify({ valorTotal }),
+    }),
+  cancelar: (id: string) => request<Aluguel>(`/api/alugueis/${id}/cancelar`, { method: 'POST' }),
+};

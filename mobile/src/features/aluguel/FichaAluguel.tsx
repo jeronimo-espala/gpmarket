@@ -1,0 +1,125 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import type { Aluguel } from '../../api/alugueis';
+import { Toldo } from '../../components/Toldo';
+import { reais } from '../../lib/formato';
+import { duracao, horario, passouDoBloco, valorAte } from '../../lib/tempo';
+import { colors, fonts, size, space } from '../../theme';
+
+type Props = { aluguel: Aluguel; agora: number; onPress: () => void };
+
+/** "2 Guarda-sol, 4 Cadeira de praia". */
+export const resumoItens = (a: Pick<Aluguel, 'itens'>) => a.itens.map((i) => `${i.quantidade} ${i.nome}`).join(', ');
+
+/**
+ * Ficha de um aluguel ativo: o canhoto que o dono olharia para saber quanto cobrar.
+ * Toldo listrado no topo, tempo e valor correndo em números grandes.
+ */
+export function FichaAluguel({ aluguel, agora, onPress }: Props) {
+  const tempo = duracao(agora - new Date(aluguel.iniciadoEm).getTime());
+  const valor = valorAte(aluguel.itens, aluguel.iniciadoEm, agora);
+  const estourou = passouDoBloco(aluguel.itens, aluguel.iniciadoEm, agora).length > 0;
+  const temLocal = aluguel.latitude != null;
+  const nome = aluguel.clienteNome ?? 'Cliente sem nome';
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.ficha, pressed && { transform: [{ scale: 0.985 }] }]}
+      accessibilityRole="button"
+      accessibilityLabel={`${nome}, desde ${horario(aluguel.iniciadoEm, agora)}, ${tempo}, ${reais(valor)} até agora. ${resumoItens(aluguel)}`}
+      accessibilityHint="Abrir para encerrar ou cancelar"
+    >
+      <Toldo faixa={22} altura={10} />
+      <View style={styles.corpo}>
+        <View style={styles.topo}>
+          <Text style={styles.nome} numberOfLines={1}>
+            {nome}
+          </Text>
+          <Text style={styles.desde}>desde {horario(aluguel.iniciadoEm, agora)}</Text>
+        </View>
+
+        <View style={styles.numeros}>
+          <View>
+            <Text style={styles.numero}>{tempo}</Text>
+            <Text style={styles.legenda}>na rua</Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={[styles.numero, estourou && { color: colors.sinal }]}>{reais(valor)}</Text>
+            <Text style={[styles.legenda, estourou && styles.legendaAlerta]}>
+              {estourou ? 'passou do período' : 'até agora'}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      {/* picote do canhoto */}
+      <View style={styles.picote}>
+        <View style={[styles.furo, { left: -9 }]} />
+        <View style={styles.tracejado} />
+        <View style={[styles.furo, { right: -9 }]} />
+      </View>
+
+      <View style={styles.pe}>
+        <Text style={styles.itens} numberOfLines={2}>
+          {resumoItens(aluguel)}
+        </Text>
+        <View style={styles.local}>
+          <MaterialCommunityIcons
+            name={temLocal ? 'map-marker-check' : 'map-marker-question-outline'}
+            size={18}
+            color={temLocal ? colors.pago : colors.tintaSuave}
+          />
+          <Text style={[styles.localTexto, temLocal && { color: colors.pago }]}>
+            {temLocal ? 'Localização recebida' : 'Cliente ainda não enviou a localização'}
+          </Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  ficha: {
+    backgroundColor: colors.papel,
+    borderRadius: 16,
+    overflow: 'hidden',
+    marginBottom: space.md,
+    borderWidth: 1.5,
+    borderColor: colors.linha,
+  },
+  corpo: { paddingHorizontal: space.md, paddingTop: 2 },
+  topo: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.sm },
+  nome: { flex: 1, fontFamily: fonts.titulo, fontSize: size.destaque + 2, color: colors.tinta },
+  desde: { fontFamily: fonts.textoMedio, fontSize: size.pequeno, color: colors.tintaSuave },
+  numeros: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 2 },
+  numero: {
+    fontFamily: fonts.numero,
+    fontSize: size.grande,
+    lineHeight: 48,
+    color: colors.tinta,
+    fontVariant: ['tabular-nums'],
+  },
+  legenda: { fontFamily: fonts.textoMedio, fontSize: size.pequeno, color: colors.tintaSuave, marginTop: -2 },
+  legendaAlerta: { color: colors.sinal, fontFamily: fonts.textoForte },
+  picote: { height: 18, justifyContent: 'center', marginTop: space.sm },
+  furo: {
+    position: 'absolute',
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: colors.areia,
+    borderWidth: 1.5,
+    borderColor: colors.linha,
+  },
+  tracejado: {
+    marginHorizontal: 16,
+    borderTopWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.linha,
+  },
+  pe: { paddingHorizontal: space.md, paddingBottom: 14, gap: 6 },
+  itens: { fontFamily: fonts.textoForte, fontSize: size.corpo, color: colors.tinta, lineHeight: 22 },
+  local: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  localTexto: { fontFamily: fonts.textoMedio, fontSize: size.pequeno, color: colors.tintaSuave },
+});
