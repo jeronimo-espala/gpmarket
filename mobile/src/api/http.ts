@@ -10,15 +10,25 @@ export class ApiError extends Error {
   }
 }
 
+// Endereço que não responde faz o fetch esperar indefinidamente: desiste e avisa.
+const TEMPO_LIMITE_MS = 15000;
+
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const controle = new AbortController();
+  const timer = setTimeout(() => controle.abort(), TEMPO_LIMITE_MS);
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
       ...init,
+      signal: controle.signal,
       headers: { 'Content-Type': 'application/json', ...init?.headers },
     });
   } catch {
-    throw new ApiError('Sem conexão com o servidor. Confira a internet e tente de novo.', 0);
+    // Em desenvolvimento, mostra o endereço: quase sempre o problema é a EXPO_PUBLIC_API_URL.
+    const onde = __DEV__ ? `\n(${API_URL})` : '';
+    throw new ApiError(`Sem conexão com o servidor. Confira a internet e tente de novo.${onde}`, 0);
+  } finally {
+    clearTimeout(timer);
   }
 
   if (!res.ok) {
