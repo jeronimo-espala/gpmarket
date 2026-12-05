@@ -145,3 +145,7 @@ quem usa o app **na areia, sob sol forte e com uma mão só**:
 ### Play Store
 
 App **GpMarket**, package `br.com.gpmarket.app` (definido em `app.json`; **não muda depois de publicar**).
+
+Antes de gerar o app para a loja, o mapa (`react-native-maps`) precisa de uma chave do Google Maps:
+ative o *Maps SDK for Android* no Google Cloud e informe a chave no plugin `react-native-maps`
+(`androidGoogleMapsApiKey`) em `app.json`. No Expo Go o mapa funciona sem chave.

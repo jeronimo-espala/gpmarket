@@ -70,8 +70,8 @@ export default function Tabela() {
           <View style={styles.vazio}>
             <Text style={styles.vazioTitulo}>Monte sua tabela</Text>
             <Text style={styles.vazioTexto}>
-              Cadastre o que você aluga (guarda-sol, cadeira, mesa) e depois o preço de cada um: por hora, diária ou
-              período.
+              Cadastre o que você aluga (guarda-sol, cadeira, mesa) e os preços de cada um. Pode ter vários, ex.: R$ 20
+              a hora, R$ 50 por 4 horas e R$ 60 a diária.
             </Text>
           </View>
         )}

@@ -25,5 +25,6 @@ export function valorParaCampo(valor: number): string {
 export function nomeModalidade(m: Modalidade, duracaoHoras?: number | null): string {
   if (m === 'hora') return 'Hora';
   if (m === 'diaria') return 'Diária';
-  return `Período de ${duracaoHoras}h`;
+  // na placa, "4 horas" é como o cliente fala; "período" fica só na hora de cadastrar
+  return duracaoHoras === 1 ? '1 hora' : `${duracaoHoras} horas`;
 }

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, TextInputInstance } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { ApiError, mensagemDe } from '../../api/http';
 import { Item, itensApi } from '../../api/itens';
@@ -8,6 +8,8 @@ import { Botao } from '../../components/Botao';
 import { Campo } from '../../components/Campo';
 import { Folha } from '../../components/Folha';
 import { Interruptor } from '../../components/Interruptor';
+import { lerValor } from '../../lib/formato';
+import { LinhaPreco, LinhasPreco, errosDasLinhas, novaLinha } from './LinhasPreco';
 
 type Props = {
   barracaId: string;
@@ -26,6 +28,10 @@ export function ItemFolha({ barracaId, item, onFechar, onSalvo }: Props) {
   const [erro, setErro] = useState<string | null>(null);
   const [jaAlugado, setJaAlugado] = useState(false);
   const [tentou, setTentou] = useState(false);
+  // Item novo: os preços vão junto. Se a gravação falhar no meio, o item já criado é reaproveitado.
+  const [linhas, setLinhas] = useState<LinhaPreco[]>([]);
+  const [criado, setCriado] = useState<Item | null>(null);
+  const campoNome = useRef<TextInputInstance>(null);
 
   useEffect(() => {
     if (!visivel) return;
@@ -35,6 +41,8 @@ export function ItemFolha({ barracaId, item, onFechar, onSalvo }: Props) {
     setErro(null);
     setJaAlugado(false);
     setTentou(false);
+    setLinhas(item ? [] : [novaLinha([])]);
+    setCriado(null);
   }, [visivel, item]);
 
   const qtd = Number(quantidade);
@@ -48,16 +56,37 @@ export function ItemFolha({ barracaId, item, onFechar, onSalvo }: Props) {
 
   const salvar = async (ativoFinal = ativo) => {
     setTentou(true);
-    if (nomeInvalido || qtdInvalida) return;
+    const linhasComErro = !item && Object.keys(errosDasLinhas(linhas)).length > 0;
+    if (nomeInvalido || qtdInvalida || linhasComErro) return;
     setSalvando(true);
     setErro(null);
+    let parcial = !!criado;
     try {
       const dados = { nome: nome.trim(), quantidadeTotal: qtd, ativo: ativoFinal };
-      if (item) await itensApi.atualizar(item.id, dados);
-      else await itensApi.criar(barracaId, dados);
+      if (item) {
+        await itensApi.atualizar(item.id, dados);
+      } else {
+        const novo = criado ? await itensApi.atualizar(criado.id, dados) : await itensApi.criar(barracaId, dados);
+        setCriado(novo);
+        parcial = true;
+        for (const l of linhas) {
+          if (l.salvo) continue;
+          await itensApi.criarPreco(novo.id, {
+            modalidade: l.modalidade,
+            duracaoHoras: l.modalidade === 'periodo' ? l.horas : null,
+            valor: lerValor(l.valor)!,
+            ativo: true,
+          });
+          setLinhas((atual) => atual.map((x) => (x.chave === l.chave ? { ...x, salvo: true } : x)));
+        }
+      }
       concluir();
     } catch (e) {
-      setErro(mensagemDe(e));
+      setErro(
+        parcial
+          ? `${mensagemDe(e)}\nO item já foi gravado. Toque em salvar para gravar os preços que faltam.`
+          : mensagemDe(e),
+      );
     } finally {
       setSalvando(false);
     }
@@ -89,7 +118,8 @@ export function ItemFolha({ barracaId, item, onFechar, onSalvo }: Props) {
     <Folha
       visivel={visivel}
       titulo={item ? 'Editar item' : 'Novo item'}
-      onFechar={onFechar}
+      onFechar={criado ? onSalvo : onFechar}
+      focoInicial={item ? undefined : campoNome}
       rodape={
         <>
           {jaAlugado && item?.ativo ? (
@@ -118,7 +148,7 @@ export function ItemFolha({ barracaId, item, onFechar, onSalvo }: Props) {
         placeholder="Ex.: Guarda-sol, Cadeira de praia"
         value={nome}
         onChangeText={setNome}
-        autoFocus={!item}
+        ref={campoNome}
         autoCapitalize="sentences"
         maxLength={60}
         erro={tentou && nomeInvalido}
@@ -139,6 +169,7 @@ export function ItemFolha({ barracaId, item, onFechar, onSalvo }: Props) {
             : 'Usada para mostrar quantos ainda estão livres na hora de alugar.'
         }
       />
+      {!item && <LinhasPreco linhas={linhas} onChange={setLinhas} mostrarErros={tentou} />}
       <Interruptor
         rotulo="Disponível para alugar"
         descricao="Desligado, o item some dos novos aluguéis mas continua no histórico."

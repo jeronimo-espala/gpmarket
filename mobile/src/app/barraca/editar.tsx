@@ -8,14 +8,17 @@ import { Botao } from '../../components/Botao';
 import { Campo } from '../../components/Campo';
 import { Interruptor } from '../../components/Interruptor';
 import { Tela } from '../../components/Tela';
+import { LocalBarraca } from '../../features/barraca/LocalBarraca';
+import type { Ponto } from '../../features/barraca/MapaPonto';
 import { space } from '../../theme';
 
-type Form = Record<'nome' | 'descricao' | 'telefone' | 'praia' | 'cidade' | 'estado' | 'latitude' | 'longitude', string> & {
+type Form = Record<'nome' | 'descricao' | 'telefone' | 'praia' | 'cidade' | 'estado', string> & {
   ativa: boolean;
+  local: Ponto | null;
 };
 
 const vazio: Form = {
-  nome: '', descricao: '', telefone: '', praia: '', cidade: '', estado: '', latitude: '', longitude: '', ativa: true,
+  nome: '', descricao: '', telefone: '', praia: '', cidade: '', estado: '', ativa: true, local: null,
 };
 
 function paraForm(b: Barraca): Form {
@@ -26,15 +29,9 @@ function paraForm(b: Barraca): Form {
     praia: b.praia,
     cidade: b.cidade,
     estado: b.estado,
-    latitude: b.latitude?.toString() ?? '',
-    longitude: b.longitude?.toString() ?? '',
+    local: b.latitude != null && b.longitude != null ? { latitude: b.latitude, longitude: b.longitude } : null,
     ativa: b.ativa,
   };
-}
-
-function lerCoord(v: string): number | null {
-  const n = Number(v.replace(',', '.'));
-  return v.trim() === '' || Number.isNaN(n) ? null : n;
 }
 
 /** Cadastro (sem ?id) e edição (com ?id) da barraca. */
@@ -76,8 +73,8 @@ export default function EditarBarraca() {
       praia: form.praia.trim(),
       cidade: form.cidade.trim(),
       estado: form.estado.trim().toUpperCase(),
-      latitude: lerCoord(form.latitude),
-      longitude: lerCoord(form.longitude),
+      latitude: form.local?.latitude ?? null,
+      longitude: form.local?.longitude ?? null,
       ativa: form.ativa,
     };
 
@@ -180,14 +177,7 @@ export default function EditarBarraca() {
           multiline
           style={{ minHeight: 88, textAlignVertical: 'top' }}
         />
-        <View style={styles.linha}>
-          <View style={{ flex: 1 }}>
-            <Campo rotulo="Latitude (opcional)" value={form.latitude} onChangeText={set('latitude')} keyboardType="numbers-and-punctuation" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Campo rotulo="Longitude (opcional)" value={form.longitude} onChangeText={set('longitude')} keyboardType="numbers-and-punctuation" />
-          </View>
-        </View>
+        <LocalBarraca ponto={form.local} onChange={set('local')} />
         <Interruptor
           rotulo="Barraca ativa"
           descricao="Desative quando a barraca não estiver funcionando."

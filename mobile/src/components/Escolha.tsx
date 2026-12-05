@@ -7,12 +7,14 @@ type Props<T extends string> = {
   opcoes: Opcao<T>[];
   valor: T;
   onChange: (v: T) => void;
+  /** 48dp e sem margem embaixo: para usar dentro de uma linha da lista. */
+  compacto?: boolean;
 };
 
 /** Botões lado a lado para escolher uma opção (ex.: Hora / Diária / Período). */
-export function Escolha<T extends string>({ opcoes, valor, onChange }: Props<T>) {
+export function Escolha<T extends string>({ opcoes, valor, onChange, compacto }: Props<T>) {
   return (
-    <View style={styles.grupo} accessibilityRole="radiogroup">
+    <View style={[styles.grupo, compacto && styles.grupoCompacto]} accessibilityRole="radiogroup">
       {opcoes.map((o) => {
         const ativo = o.valor === valor;
         return (
@@ -21,9 +23,9 @@ export function Escolha<T extends string>({ opcoes, valor, onChange }: Props<T>)
             onPress={() => onChange(o.valor)}
             accessibilityRole="radio"
             accessibilityState={{ selected: ativo }}
-            style={[styles.opcao, ativo && styles.opcaoAtiva]}
+            style={[styles.opcao, compacto && styles.opcaoCompacta, ativo && styles.opcaoAtiva]}
           >
-            <Text style={[styles.texto, ativo && styles.textoAtivo]}>{o.rotulo}</Text>
+            <Text style={[styles.texto, compacto && styles.textoCompacto, ativo && styles.textoAtivo]}>{o.rotulo}</Text>
           </Pressable>
         );
       })}
@@ -43,6 +45,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  grupoCompacto: { marginBottom: 0, gap: 6 },
+  opcaoCompacta: { minHeight: toque.minimo, borderWidth: 1.5 },
+  textoCompacto: { fontSize: 17 },
   opcaoAtiva: { backgroundColor: colors.tinta },
   texto: { fontFamily: fonts.titulo, fontSize: 19, color: colors.tinta },
   textoAtivo: { color: colors.lona },

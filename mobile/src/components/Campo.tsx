@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { Ref, useState } from 'react';
+import { StyleSheet, Text, TextInput, TextInputInstance, TextInputProps, View } from 'react-native';
 import { colors, fonts, raio, size, toque } from '../theme';
 
 type Props = TextInputProps & {
@@ -10,9 +10,10 @@ type Props = TextInputProps & {
   /** Texto fixo antes do valor, ex.: "R$". */
   prefixo?: string;
   grande?: boolean;
+  ref?: Ref<TextInputInstance>;
 };
 
-export function Campo({ rotulo, ajuda, erro, prefixo, grande, style, onFocus, onBlur, ...props }: Props) {
+export function Campo({ ref, rotulo, ajuda, erro, prefixo, grande, style, onFocus, onBlur, ...props }: Props) {
   const [foco, setFoco] = useState(false);
   const corBorda = erro ? colors.sinal : foco ? colors.tinta : colors.linha;
 
@@ -22,6 +23,7 @@ export function Campo({ rotulo, ajuda, erro, prefixo, grande, style, onFocus, on
       <View style={[styles.caixa, { borderColor: corBorda, borderWidth: foco || erro ? 2 : 1.5 }]}>
         {prefixo && <Text style={[styles.prefixo, grande && styles.prefixoGrande]}>{prefixo}</Text>}
         <TextInput
+          ref={ref}
           placeholderTextColor={colors.tintaSuave}
           selectionColor={colors.tinta}
           cursorColor={colors.tinta}

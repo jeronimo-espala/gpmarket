@@ -25,6 +25,12 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O GpMarket usa sua localização para marcar onde fica a barraca."
+        }
+      ],
       "expo-font",
       [
         "expo-splash-screen",

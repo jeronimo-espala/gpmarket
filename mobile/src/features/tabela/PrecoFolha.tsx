@@ -21,7 +21,7 @@ type Props = { alvo: AlvoPreco; onFechar: () => void; onSalvo: () => void };
 const explicacao: Record<Modalidade, string> = {
   hora: 'Cobra por hora iniciada: 2h10 de uso conta 3 horas.',
   diaria: 'Cobra por dia: cada 24h iniciadas conta uma diária.',
-  periodo: 'Preço fechado por um bloco de horas, ex.: "meio período de 4h".',
+  periodo: 'Preço fechado por um bloco de horas, ex.: R$ 50 por 4 horas. Passou do bloco, conta outro.',
 };
 
 export function PrecoFolha({ alvo, onFechar, onSalvo }: Props) {

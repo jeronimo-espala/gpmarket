@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef } from 'react';
+import { ReactNode, RefObject, useEffect, useRef } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInputInstance,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,27 +22,35 @@ type Props = {
   children: ReactNode;
   /** Botões fixos no rodapé, sempre visíveis acima do teclado. */
   rodape?: ReactNode;
+  /**
+   * Campo que recebe o foco quando a folha termina de abrir. Não use autoFocus dentro da folha:
+   * no Android o teclado abre antes do Modal e a tela fica piscando.
+   */
+  focoInicial?: RefObject<TextInputInstance | null>;
 };
 
 /** Painel que sobe de baixo: edição rápida sem sair da tela. */
-export function Folha({ visivel, titulo, onFechar, children, rodape }: Props) {
+export function Folha({ visivel, titulo, onFechar, children, rodape, focoInicial }: Props) {
   const insets = useSafeAreaInsets();
   const sobe = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (!visivel) {
-      sobe.setValue(0);
-      return;
-    }
+    if (!visivel) sobe.setValue(0);
+  }, [visivel, sobe]);
+
+  // Só anima (e só abre o teclado) depois que o Modal está na tela.
+  const aoMostrar = () => {
     AccessibilityInfo.isReduceMotionEnabled().then((reduzir) => {
       Animated.timing(sobe, {
         toValue: 1,
         duration: reduzir ? 0 : 260,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
-      }).start();
+      }).start(({ finished }) => {
+        if (finished) focoInicial?.current?.focus();
+      });
     });
-  }, [visivel, sobe]);
+  };
 
   const translateY = sobe.interpolate({ inputRange: [0, 1], outputRange: [400, 0] });
 
@@ -53,6 +62,7 @@ export function Folha({ visivel, titulo, onFechar, children, rodape }: Props) {
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={onFechar}
+      onShow={aoMostrar}
     >
       <KeyboardAvoidingView behavior="padding" style={styles.fundo}>
         <Pressable
