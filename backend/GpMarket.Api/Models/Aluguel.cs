@@ -1,0 +1,46 @@
+namespace GpMarket.Api.Models;
+
+/// <summary>
+/// Aluguel criado pelo dono da barraca. O app mostra um QR code com um link contendo
+/// <see cref="CodigoAcesso"/>; o cliente lê, abre a página web e compartilha a localização.
+/// </summary>
+public class Aluguel
+{
+    public Guid Id { get; set; }
+    public Guid BarracaId { get; set; }
+    public Barraca? Barraca { get; set; }
+    public string CodigoAcesso { get; set; } = string.Empty; // vai no link do QR; único
+    public string? ClienteNome { get; set; }
+    public string? ClienteTelefone { get; set; }
+
+    // Vazios até o cliente compartilhar a localização.
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public double? PrecisaoMetros { get; set; }
+    public OrigemLocalizacao? LocalizacaoOrigem { get; set; }
+    public DateTime? LocalizacaoEm { get; set; }
+
+    public StatusAluguel Status { get; set; } = StatusAluguel.Ativo;
+    public DateTime IniciadoEm { get; set; }
+    public DateTime? FinalizadoEm { get; set; } // preenchido quando sai de Ativo
+    public decimal? ValorTotal { get; set; }
+    public DateTime CriadoEm { get; set; }
+    public DateTime AtualizadoEm { get; set; }
+
+    public List<AluguelItem> Itens { get; set; } = [];
+}
+
+/// <summary>Gravado no banco como 'ativo' / 'finalizado' / 'cancelado'.</summary>
+public enum StatusAluguel
+{
+    Ativo,
+    Finalizado,
+    Cancelado
+}
+
+/// <summary>Gravado no banco como 'cliente' / 'manual'.</summary>
+public enum OrigemLocalizacao
+{
+    Cliente, // enviada pelo celular do cliente
+    Manual   // marcada pelo dono no mapa (ainda não implementado)
+}
