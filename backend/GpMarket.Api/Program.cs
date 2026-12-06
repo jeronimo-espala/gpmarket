@@ -25,6 +25,9 @@ builder.Services.AddScoped<IAluguelRepository, AluguelRepository>();
 builder.Services.AddScoped<IAluguelService, AluguelService>();
 builder.Services.AddScoped<IDispositivoRepository, DispositivoRepository>();
 builder.Services.AddScoped<IDispositivoService, DispositivoService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
+builder.Services.AddScoped<IAuthService, AuthService>();
 
 // Notificações push (Expo): a requisição só enfileira; o worker envia em segundo plano.
 builder.Services.AddSingleton<IFilaNotificacoes, FilaNotificacoes>();
