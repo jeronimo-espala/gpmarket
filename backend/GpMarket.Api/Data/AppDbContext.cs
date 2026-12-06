@@ -181,7 +181,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(u => u.Cpf).HasColumnName("cpf").HasMaxLength(11).IsFixedLength();
             e.Property(u => u.Telefone).HasColumnName("telefone").HasMaxLength(20);
             e.Property(u => u.Email).HasColumnName("email").HasMaxLength(254);
-            e.Property(u => u.Ativo).HasColumnName("ativo").HasDefaultValue(true);
+            e.Property(u => u.Ativo).HasColumnName("ativo");
             e.Property(u => u.CriadoEm).HasColumnName("criado_em");
             e.Property(u => u.AtualizadoEm).HasColumnName("atualizado_em");
         });

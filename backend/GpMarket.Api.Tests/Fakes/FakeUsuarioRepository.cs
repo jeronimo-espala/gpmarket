@@ -16,6 +16,24 @@ public class FakeUsuarioRepository : IUsuarioRepository
     public Task<Usuario?> ObterPorIdAsync(Guid id) =>
         Task.FromResult(Usuarios.FirstOrDefault(u => u.Id == id));
 
+    public Task<Usuario?> ObterPorCpfAsync(string cpf) =>
+        Task.FromResult(Usuarios.FirstOrDefault(u => u.Cpf == cpf));
+
+    public Task<List<Usuario>> ListarAsync(PapelUsuario? papel, string? busca) =>
+        Task.FromResult(Usuarios
+            .Where(u => papel is null || u.Papel == papel)
+            .Where(u => string.IsNullOrWhiteSpace(busca) ||
+                        u.Nome.Contains(busca, StringComparison.OrdinalIgnoreCase) ||
+                        u.Login.Contains(busca, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(u => u.Nome)
+            .ToList());
+
+    public Task AdicionarAsync(Usuario usuario)
+    {
+        Usuarios.Add(usuario);
+        return Task.CompletedTask;
+    }
+
     public Task<Sessao?> ObterSessaoPorHashAsync(string tokenHash)
     {
         var s = Sessoes.FirstOrDefault(x => x.TokenHash == tokenHash);
@@ -49,11 +67,11 @@ public class FakeUsuarioRepository : IUsuarioRepository
         return Task.CompletedTask;
     }
 
-    public Usuario NovoUsuario(string login, string senha, bool ativo = true)
+    public Usuario NovoUsuario(string login, string senha, bool ativo = true, PapelUsuario papel = PapelUsuario.Dono)
     {
         var u = new Usuario
         {
-            Id = Guid.NewGuid(), Nome = "Fulano", Login = login, Papel = PapelUsuario.Dono, Ativo = ativo,
+            Id = Guid.NewGuid(), Nome = "Fulano", Login = login, Papel = papel, Ativo = ativo,
         };
         u.SenhaHash = Senhas.HashSenha(u, senha);
         Usuarios.Add(u);

@@ -34,7 +34,7 @@ public class BarracaService(IBarracaRepository repository) : IBarracaService
     }
 
     // Regras de negócio / normalização dos dados
-    private static void Aplicar(Barraca b, BarracaRequest r, DateTime agora)
+    internal static void Aplicar(Barraca b, BarracaRequest r, DateTime agora)
     {
         b.Nome = r.Nome.Trim();
         b.Descricao = string.IsNullOrWhiteSpace(r.Descricao) ? null : r.Descricao.Trim();

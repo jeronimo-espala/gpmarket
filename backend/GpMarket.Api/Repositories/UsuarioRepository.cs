@@ -15,6 +15,27 @@ public class UsuarioRepository(AppDbContext db) : IUsuarioRepository
     public Task<Usuario?> ObterPorIdAsync(Guid id) =>
         db.Usuarios.FirstOrDefaultAsync(u => u.Id == id);
 
+    public Task<Usuario?> ObterPorCpfAsync(string cpf) =>
+        db.Usuarios.FirstOrDefaultAsync(u => u.Cpf == cpf);
+
+    public async Task<List<Usuario>> ListarAsync(PapelUsuario? papel, string? busca)
+    {
+        var query = db.Usuarios.AsNoTracking();
+        if (papel is { } p) query = query.Where(u => u.Papel == p);
+        if (!string.IsNullOrWhiteSpace(busca))
+        {
+            var termo = $"%{busca.Trim()}%";
+            query = query.Where(u => EF.Functions.ILike(u.Nome, termo) || EF.Functions.ILike(u.Login, termo));
+        }
+        return await query.OrderBy(u => u.Nome).ToListAsync();
+    }
+
+    public async Task AdicionarAsync(Usuario usuario)
+    {
+        db.Usuarios.Add(usuario);
+        await db.SaveChangesAsync();
+    }
+
     public Task<Sessao?> ObterSessaoPorHashAsync(string tokenHash) =>
         db.Sessoes.Include(s => s.Usuario).FirstOrDefaultAsync(s => s.TokenHash == tokenHash);
 
