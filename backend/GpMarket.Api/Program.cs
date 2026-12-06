@@ -62,7 +62,7 @@ var app = builder.Build();
 if (args.Length > 0 && args[0] == "criar-admin")
     return await CriarAdmin.ExecutarAsync(app.Services, args);
 
-// Primeiro de tudo: bloqueia rotas do dono (e o Swagger) vindas de fora, põe os cabeçalhos
+// Primeiro de tudo: bloqueia o Swagger quando vem de fora, põe os cabeçalhos
 // de segurança e descobre o IP real do cliente quando a requisição vem pelo túnel.
 app.UseSegurancaPublica();
 

@@ -5,15 +5,16 @@ using Microsoft.AspNetCore.Mvc;
 namespace GpMarket.Api.Seguranca;
 
 /// <summary>
-/// Proteções da parte da API que fica aberta na internet: a página do QR (/a/{codigo}),
-/// os arquivos dela (/cliente), as rotas que ela chama (/api/publico) e a página do admin (/admin).
+/// Proteções da API, que fica aberta na internet pelo túnel: a página do QR (/a/{codigo}),
+/// os arquivos dela (/cliente), a página do admin (/admin) e todas as rotas de API (as do dono
+/// protegidas por login). Tudo, menos o Swagger, recebe cabeçalhos e erro genérico.
 ///
-/// - Limite de requisições por IP: segura chute de códigos, robôs e spam de pedidos.
+/// - Limite de requisições por IP (rotas públicas e login): segura chute de códigos, robôs e spam de pedidos.
 /// - Cabeçalhos de segurança: CSP estrita (a página só roda scripts e estilos dela mesma),
 ///   sem iframe, sem referer (o código do aluguel está no endereço), sem cache.
 /// - Swagger só pela rede local: requisição que chegue por um proxy/túnel (cloudflared etc.)
 ///   não alcança /swagger. As demais rotas passam pelo túnel e se protegem com login.
-/// - Erro inesperado numa rota pública vira um 500 genérico, sem detalhes internos.
+/// - Erro inesperado em qualquer rota (exceto Swagger) vira um 500 genérico, sem detalhes internos.
 /// </summary>
 public static class SegurancaPublica
 {
@@ -27,7 +28,7 @@ public static class SegurancaPublica
     private const int EscritasPorMinuto = 20;
     private const int LoginsPorMinuto = 10;
 
-    private static readonly string[] PrefixosPublicos = ["/a", "/api/publico", "/cliente", "/admin"];
+    private static readonly string[] PrefixosPaginas = ["/a", "/cliente", "/admin"];
 
     // Cabeçalhos que um proxy/túnel acrescenta. O app do dono fala direto com a API na rede local.
     private static readonly string[] CabecalhosDeProxy = ["X-Forwarded-For", "Forwarded", "CF-Connecting-IP", "X-Real-IP"];
@@ -43,8 +44,16 @@ public static class SegurancaPublica
     public static bool BloqueiaVindoDeFora(PathString caminho) =>
         caminho.StartsWithSegments("/swagger", StringComparison.OrdinalIgnoreCase);
 
-    public static bool EhRotaPublica(PathString caminho) =>
-        PrefixosPublicos.Any(p => caminho.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase));
+    /// <summary>Páginas web (QR do cliente e admin): levam a CSP estrita de página.</summary>
+    public static bool EhPaginaWeb(PathString caminho) =>
+        PrefixosPaginas.Any(p => caminho.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Cabeçalhos de segurança e erro genérico valem para tudo, menos o Swagger (só rede local, e precisa dos próprios scripts).</summary>
+    public static bool AplicaProtecao(PathString caminho) => !BloqueiaVindoDeFora(caminho);
+
+    /// <summary>Qual CSP a rota recebe (null = nenhuma).</summary>
+    public static string? CspDaRota(PathString caminho) =>
+        !AplicaProtecao(caminho) ? null : EhPaginaWeb(caminho) ? CspPagina : CspApi;
 
     public static IServiceCollection AddSegurancaPublica(this IServiceCollection services)
     {
@@ -99,7 +108,7 @@ public static class SegurancaPublica
 
         app.Use(async (ctx, next) =>
         {
-            var publica = EhRotaPublica(ctx.Request.Path);
+            var protegida = AplicaProtecao(ctx.Request.Path);
 
             if (BloqueiaVindoDeFora(ctx.Request.Path) && soRedeLocalParaDono && CabecalhosDeProxy.Any(ctx.Request.Headers.ContainsKey))
             {
@@ -115,17 +124,16 @@ public static class SegurancaPublica
                 h.XFrameOptions = "DENY";
                 h["Referrer-Policy"] = "no-referrer";
                 h["Cross-Origin-Opener-Policy"] = "same-origin";
-                if (publica)
+                if (protegida)
                 {
-                    var pagina = ctx.Request.Path.StartsWithSegments("/a") || ctx.Request.Path.StartsWithSegments("/cliente") || ctx.Request.Path.StartsWithSegments("/admin");
-                    h.ContentSecurityPolicy = pagina ? CspPagina : CspApi;
+                    h.ContentSecurityPolicy = CspDaRota(ctx.Request.Path);
                     h["Permissions-Policy"] = "geolocation=(self), camera=(), microphone=(), payment=(), usb=()";
                     if (ctx.Request.IsHttps) h.StrictTransportSecurity = "max-age=31536000";
                 }
                 return Task.CompletedTask;
             });
 
-            if (!publica)
+            if (!protegida)
             {
                 await next();
                 return;
@@ -144,7 +152,7 @@ public static class SegurancaPublica
             catch (Exception ex) when (!ctx.Response.HasStarted)
             {
                 // Não deixa a página de erro detalhada do ambiente de desenvolvimento vazar pela internet.
-                logger.LogError(ex, "Erro na rota pública {Caminho}", ctx.Request.Path);
+                logger.LogError(ex, "Erro na rota {Caminho}", ctx.Request.Path);
                 ctx.Response.Clear();
                 ctx.Response.StatusCode = StatusCodes.Status500InternalServerError;
                 await ctx.Response.WriteAsJsonAsync(new ProblemDetails
