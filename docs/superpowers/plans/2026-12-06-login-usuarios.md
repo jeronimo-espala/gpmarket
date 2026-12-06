@@ -17,7 +17,7 @@
 - Nomes de tabela/coluna em snake_case português; classes e propriedades em português, como o resto do projeto.
 - Token de sessão: 32 bytes de `RandomNumberGenerator`, base64url; no banco só o SHA-256 em hex minúsculo (64 chars).
 - Sessão: 90 dias, renovada no uso; `expira_em`/`ultimo_uso_em` gravados no máximo 1× por hora por sessão.
-- Senha: mínimo 8 caracteres; hash com `Microsoft.AspNetCore.Identity.PasswordHasher<Usuario>` (vem no shared framework do ASP.NET Core, sem pacote novo).
+- Senha: 12 a 128 caracteres, com pelo menos 1 maiúscula, 1 minúscula, 1 número e 1 caractere especial (não letra, não número, não espaço), e sem conter o login (sem diferenciar maiúsculas). Vale para criar, redefinir, trocar e `criar-admin`; uma só função decide (`Senhas.Problema`). Hash com `Microsoft.AspNetCore.Identity.PasswordHasher<Usuario>` (vem no shared framework do ASP.NET Core, sem pacote novo).
 - Login errado, usuário inexistente e usuário inativo: mesma resposta, 401 `"Usuário ou senha inválidos."`.
 - Sem vínculo com a barraca → 404; ajudante em ação só de dono → 403.
 - `usuario`: 3–60 caracteres, só `[a-z0-9._-]`, gravado em minúsculas.
@@ -125,7 +125,7 @@ git commit -m "Cria usuários, sessões e ajudantes da barraca (V7)"
 **Interfaces:**
 - Produces:
   - `static class Cpf { static string? Normalizar(string? texto) }` — devolve 11 dígitos se válido (aceita `.`, `-`, espaço), senão `null`.
-  - `static class Senhas { const int TamanhoMinimo = 8; static string NovoToken(); static string HashToken(string token); static string HashSenha(Usuario u, string senha); static bool Confere(Usuario u, string senha) }`
+  - `static class Senhas { const int TamanhoMinimo = 12; const int TamanhoMaximo = 128; const string Regra = "Use 12 caracteres ou mais, com letra maiúscula, letra minúscula, número e caractere especial."; static string? Problema(string senha, string login); static string NovoToken(); static string HashToken(string token); static string HashSenha(Usuario u, string senha); static bool Confere(Usuario u, string senha) }`
 
 - [ ] **Step 1: Testes que falham**
 
@@ -148,13 +148,29 @@ public void HashToken_e_sha256_hex_de_64_chars_e_estavel()
     Assert.NotEqual(t, Senhas.NovoToken());
 }
 
+[Theory]
+[InlineData("Curto#1a")]                       // menos de 12
+[InlineData("semmaiuscula#123")]
+[InlineData("SEMMINUSCULA#123")]
+[InlineData("SemNumero#abcdef")]
+[InlineData("SemEspecial12345")]
+[InlineData("Joao#Praia2026x")]                // contém o login "joao"
+public void Problema_aponta_senha_fraca(string senha) => Assert.NotNull(Senhas.Problema(senha, "joao"));
+
+[Fact]
+public void Problema_aceita_senha_forte() => Assert.Null(Senhas.Problema("Guarda-Sol#2026", "joao"));
+
+[Fact]
+public void Problema_recusa_mais_de_128() =>
+    Assert.NotNull(Senhas.Problema("Aa1#" + new string('x', 125), "joao"));
+
 [Fact]
 public void Senha_confere_so_com_a_senha_certa()
 {
     var u = new Usuario();
-    u.SenhaHash = Senhas.HashSenha(u, "praia1234");
-    Assert.True(Senhas.Confere(u, "praia1234"));
-    Assert.False(Senhas.Confere(u, "praia12345"));
+    u.SenhaHash = Senhas.HashSenha(u, "Guarda-Sol#2026");
+    Assert.True(Senhas.Confere(u, "Guarda-Sol#2026"));
+    Assert.False(Senhas.Confere(u, "Guarda-Sol#2027"));
 }
 ```
 
@@ -165,7 +181,7 @@ Expected: FAIL (tipos não existem).
 
 - [ ] **Step 3: Implementar**
 
-Mover a checagem de dígitos de CPF de `ChavePix` para `Cpf.Normalizar` e fazer `ChavePix` chamá-la (os testes/comportamento da chave Pix não mudam). `Senhas` usa `PasswordHasher<Usuario>`, `RandomNumberGenerator.GetBytes(32)` + `Base64Url.EncodeToString`, `SHA256.HashData` + `Convert.ToHexStringLower`.
+Mover a checagem de dígitos de CPF de `ChavePix` para `Cpf.Normalizar` e fazer `ChavePix` chamá-la (os testes/comportamento da chave Pix não mudam). `Senhas.Problema` devolve `null` se a senha serve, senão uma frase curta dizendo o que falta (ex.: "A senha precisa de pelo menos um caractere especial."). `Senhas` usa `PasswordHasher<Usuario>`, `RandomNumberGenerator.GetBytes(32)` + `Base64Url.EncodeToString`, `SHA256.HashData` + `Convert.ToHexStringLower`.
 
 - [ ] **Step 4: Rodar todos os testes**
 
@@ -209,7 +225,7 @@ git commit -m "Extrai validação de CPF e cria utilitários de senha e token"
 - `Validar_sessao_de_usuario_inativo_retorna_null` — loga, depois `Ativo = false`.
 - `Validar_renova_validade_so_depois_de_uma_hora` — avança 30 min → `ExpiraEm` igual; avança mais 31 min → `ExpiraEm == agora + 90 dias`.
 - `Sair_apaga_a_sessao` — depois, `ValidarSessaoAsync(token)` é null.
-- `Trocar_senha_exige_senha_atual_e_minimo_8` — senha atual errada → `Invalido`; nova com 7 chars → `Invalido`.
+- `Trocar_senha_exige_senha_atual_e_senha_forte` — senha atual errada → `Invalido`; nova `"semespecial1234A"` → `Invalido` com a mensagem de `Senhas.Problema`.
 - `Trocar_senha_derruba_as_outras_sessoes_e_mantem_a_atual` — dois logins; troca pelo primeiro; o segundo token valida null, o primeiro não.
 
 - [ ] **Step 2: Rodar e ver falhar**
@@ -264,7 +280,7 @@ Expected: FAIL.
 - Handler: sem `Authorization: Bearer` → `NoResult`; token inválido → `Fail` (vira 401). Usar `IAuthService.ValidarSessaoAsync`.
 - `Program.cs`: `AddAuthentication("Sessao").AddScheme<...>`, `AddAuthorization` com `FallbackPolicy = RequireAuthenticatedUser()` (rota nova nasce protegida); `app.UseAuthentication(); app.UseAuthorization();` depois de `UseCors`. `[AllowAnonymous]` em `AlugueisPublicoController`, `PaginaClienteController` e no login. Arquivos estáticos ficam antes da autenticação (não passam por ela).
 - `SegurancaPublica`: a trava de proxy passa a valer só para `/swagger`; cabeçalhos de segurança da página (`CspPagina`) também para `/admin`; atualizar o comentário do topo da classe (não existe mais "o app do dono ainda não tem login").
-- `CriarAdmin`: no início de `Program.cs`, se `args[0] == "criar-admin"`, monta o host, lê a senha do console sem eco (`Console.ReadKey(intercept: true)`), pede confirmação, cria ou redefine o usuário `admin` com esse login, imprime "Admin <login> pronto." e sai sem subir o servidor. Senha < 8 → mensagem e código de saída 1.
+- `CriarAdmin`: no início de `Program.cs`, se `args[0] == "criar-admin"`, monta o host, lê a senha do console sem eco (`Console.ReadKey(intercept: true)`), pede confirmação, cria ou redefine o usuário `admin` com esse login, imprime "Admin <login> pronto." e sai sem subir o servidor. Senha recusada por `Senhas.Problema` → mostra a mensagem e sai com código 1.
 
 - [ ] **Step 4: Testes e verificação manual**
 
@@ -429,6 +445,7 @@ git commit -m "Celular recebe push de todas as barracas da pessoa e para ao sair
 - `Criar_com_cpf_invalido_e_Invalido`; `Criar_com_usuario_ou_cpf_repetido_e_Conflito` (usuário repetido com outra caixa: `"Joao"` vs `"joao"`).
 - `Criar_com_usuario_com_caractere_proibido_e_Invalido` (`"joão silva"`).
 - `Criar_grava_usuario_minusculo_cpf_so_digitos_e_senha_com_hash`.
+- `Criar_e_redefinir_com_senha_fraca_e_Invalido` — `"senha12345678"` nos dois casos.
 - `Desativar_derruba_sessoes_e_dispositivos`; `Redefinir_senha_derruba_sessoes_e_dispositivos`.
 - `Desativar_dono_com_barracas_e_Conflito` — mensagem `"Troque o dono das barracas dele antes de desativar."`.
 - `Mudar_papel_de_quem_esta_vinculado_a_barraca_e_Conflito`.
@@ -474,7 +491,7 @@ git commit -m "API do admin para usuários e barracas"
 
 - [ ] **Step 1: Implementar**
 
-Uma página só, sem framework, no estilo de `wwwroot/cliente` (fontes de `../cliente/fontes`). Sem JS/CSS inline (a CSP bloqueia). Token em `sessionStorage`; qualquer 401 volta para o login; login de quem não é `admin` é recusado com "Esta página é só para o administrador." Telas: login; abas Usuários e Barracas com as listas e os botões do esboço do spec; formulário de usuário (com filtro por papel na lista); "redefinir senha" pede a nova senha num formulário; formulário de barraca com dono num `<select>` de donos ativos e ajudantes em checkboxes de ajudantes ativos. Erros da API (`detail` do ProblemDetails) aparecem acima do formulário. Textos de tela via `textContent`, nunca `innerHTML` (a CSP usa `require-trusted-types-for 'script'`).
+Uma página só, sem framework, no estilo de `wwwroot/cliente` (fontes de `../cliente/fontes`). Sem JS/CSS inline (a CSP bloqueia). Token em `sessionStorage`; qualquer 401 volta para o login; login de quem não é `admin` é recusado com "Esta página é só para o administrador." Telas: login; abas Usuários e Barracas com as listas e os botões do esboço do spec; formulário de usuário (com filtro por papel na lista); "redefinir senha" e "novo usuário" mostram a regra da senha junto do campo; formulário de barraca com dono num `<select>` de donos ativos e ajudantes em checkboxes de ajudantes ativos. Erros da API (`detail` do ProblemDetails) aparecem acima do formulário. Textos de tela via `textContent`, nunca `innerHTML` (a CSP usa `require-trusted-types-for 'script'`).
 
 - [ ] **Step 2: Verificar no navegador**
 
@@ -511,7 +528,7 @@ git commit -m "Página web do administrador"
 - Antes de usar o SecureStore, ler a doc da versão do SDK em `https://docs.expo.dev/versions/v58.0.0/sdk/securestore/` (regra do `mobile/AGENTS.md`).
 - `_layout.tsx`: `SessaoProvider` envolve o `Stack`. Ao abrir: token salvo → `definirToken` + `authApi.eu()` em segundo plano; erro de rede (status 0) mantém o usuário salvo; 401 limpa. Sem usuário → `<Redirect href="/login" />` (`Stack.Protected` se disponível no SDK 58; conferir na doc do Expo Router).
 - `login.tsx`: campos `Usuário` (sem autocapitalizar, sem autocorreção) e `Senha` (`secureTextEntry`), botão "Entrar", `Aviso` com a mensagem da API. Usa `Tela`, `Campo`, `Botao`, `Toldo` como as outras telas.
-- `senha.tsx`: senha atual, nova, repetir nova; validação local (≥ 8 e iguais) antes de chamar a API; sucesso → `router.back()`.
+- `senha.tsx`: senha atual, nova, repetir nova; mostra `Regra` embaixo do campo; validação local (as mesmas regras de `Senhas.Problema`, em `lib/senha.ts` com `problemaSenha(senha, login): string | null`, e as duas iguais) antes de chamar a API; a API continua sendo quem decide; sucesso → `router.back()`.
 - `sair()`: `authApi.sair(await tokenPushAtual())` (ignora erro de rede), `apagarToken`, `definirToken(null)`, vai para `/login`.
 
 - [ ] **Step 2: Tipos e lint**

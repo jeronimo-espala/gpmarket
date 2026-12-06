@@ -147,7 +147,12 @@ opcionais para `admin`.
 - Token: 32 bytes aleatórios (`RandomNumberGenerator`), em base64url. Validade de **90 dias,
   renovada a cada uso** (atualizar `expira_em`/`ultimo_uso_em` no máximo uma vez por hora para
   não escrever no banco a cada requisição). Sessão vencida ou de usuário inativo → 401.
-- Senha: mínimo 8 caracteres. *(chamada minha)*
+- Senha forte, valendo para todo usuário (criada pelo admin, redefinida ou trocada no app, e no
+  `criar-admin`): **mínimo de 12 caracteres, com pelo menos 1 letra maiúscula, 1 minúscula, 1
+  número e 1 caractere especial** (qualquer coisa que não seja letra, número ou espaço), e não
+  pode conter o próprio nome de usuário. Máximo de 128 caracteres. A API devolve uma mensagem
+  dizendo exatamente o que falta; o app e a página do admin mostram a regra junto do campo.
+  *(regra pedida pelo usuário; o tamanho 12 é chamada minha)*
 - Implementação: um `AuthenticationHandler` próprio (esquema "Sessao") que lê o Bearer, busca a
   sessão pelo hash e monta o `ClaimsPrincipal` (id, papel). Controllers do dono e do admin com
   `[Authorize]`; admin com `[Authorize(Roles = "admin")]`. Rotas públicas e de login com
