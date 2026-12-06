@@ -23,8 +23,13 @@ export default function RootLayout() {
   );
 }
 
-function Raiz() {
+/** Só com sessão e a pilha montada: o toque na notificação espera o login e não se perde. */
+function AbrirAluguelPelaNotificacao() {
   useAbrirAluguelPelaNotificacao();
+  return null;
+}
+
+function Raiz() {
   const { usuario, carregando } = useSessao();
   const [carregadas, erro] = useFonts({
     Barlow_400Regular,
@@ -49,10 +54,10 @@ function Raiz() {
           animation: 'slide_from_right',
         }}
       >
-        <Stack.Protected guard={!usuario} redirectTo="/login">
+        <Stack.Protected guard={!usuario} redirectTo="/">
           <Stack.Screen name="login" />
         </Stack.Protected>
-        <Stack.Protected guard={!!usuario}>
+        <Stack.Protected guard={!!usuario} redirectTo="/login">
           <Stack.Screen name="index" />
           <Stack.Screen name="senha" />
           <Stack.Screen name="barraca/editar" />
@@ -63,6 +68,7 @@ function Raiz() {
           <Stack.Screen name="aluguel/[id]/qr" />
         </Stack.Protected>
       </Stack>
+      {usuario && <AbrirAluguelPelaNotificacao />}
       <StatusBar style="dark" />
     </>
   );
