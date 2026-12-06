@@ -25,11 +25,15 @@ public static class AcessoBarracaContexto
 public class AcessoBarracaAttribute : TypeFilterAttribute
 {
     public bool SoDono { get; }
+    public OrigemBarraca Origem { get; }
+    public string Parametro { get; }
 
     public AcessoBarracaAttribute(OrigemBarraca origem, string parametro, bool soDono = false)
         : base(typeof(AcessoBarracaFilter))
     {
         SoDono = soDono;
+        Origem = origem;
+        Parametro = parametro;
         Arguments = [origem, parametro, soDono];
     }
 
@@ -40,7 +44,7 @@ public class AcessoBarracaAttribute : TypeFilterAttribute
         _ => (null, null)
     };
 
-    private class AcessoBarracaFilter(
+    public class AcessoBarracaFilter(
         IAcessoBarracaRepository repository, OrigemBarraca origem, string parametro, bool soDono)
         : IAsyncActionFilter
     {

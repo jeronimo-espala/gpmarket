@@ -41,7 +41,9 @@ public class AuthController(IAuthService service, IDispositivoService dispositiv
     public async Task<ActionResult<UsuarioLogadoResponse>> Eu()
         => this.Responder(await service.ObterLogadoAsync(User.UsuarioId()));
 
+    // Cada chamada roda PBKDF2: sem limite, um token roubado viraria um oráculo da senha atual.
     [HttpPut("senha")]
+    [EnableRateLimiting(SegurancaPublica.PoliticaTrocaSenha)]
     public async Task<IActionResult> TrocarSenha(TrocarSenhaRequest request)
     {
         var resultado = await service.TrocarSenhaAsync(User.UsuarioId(), User.Token(), request);

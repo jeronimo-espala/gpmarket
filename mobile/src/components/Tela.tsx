@@ -60,17 +60,21 @@ export function IconeAcao({
   icone,
   rotulo,
   onPress,
+  desabilitado = false,
 }: {
   icone: keyof typeof MaterialCommunityIcons.glyphMap;
   rotulo: string;
   onPress: () => void;
+  desabilitado?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={desabilitado}
+      accessibilityState={{ disabled: desabilitado }}
       accessibilityRole="button"
       accessibilityLabel={rotulo}
-      style={styles.voltar}
+      style={[styles.voltar, desabilitado && { opacity: 0.4 }]}
       android_ripple={{ color: 'rgba(14,42,71,0.15)', borderless: true }}
     >
       <MaterialCommunityIcons name={icone} size={24} color={colors.tinta} />

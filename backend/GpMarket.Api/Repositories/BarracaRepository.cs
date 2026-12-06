@@ -31,7 +31,7 @@ public class BarracaRepository(AppDbContext db) : IBarracaRepository
 
     public async Task AtualizarAsync(Barraca barraca)
     {
-        db.Barracas.Update(barraca);
+        // A entidade já vem rastreada (ObterPorIdAsync); Update marcaria todas as colunas como alteradas.
         await db.SaveChangesAsync();
     }
 

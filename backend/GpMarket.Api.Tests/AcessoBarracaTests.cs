@@ -1,10 +1,17 @@
 using System.Reflection;
+using System.Security.Claims;
 using GpMarket.Api.Controllers;
 using GpMarket.Api.Models;
 using GpMarket.Api.Seguranca;
 using GpMarket.Api.Services;
 using GpMarket.Api.Tests.Fakes;
+using GpMarket.Api.Repositories;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Routing;
 
 namespace GpMarket.Api.Tests;
 
@@ -25,19 +32,112 @@ public class AcessoBarracaTests
         controller.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Where(m => m.GetCustomAttributes().Any(a => a is Microsoft.AspNetCore.Mvc.Routing.HttpMethodAttribute));
 
+    private static bool Isenta(Type c, MethodInfo m) =>
+        c.GetCustomAttribute<AllowAnonymousAttribute>() is not null
+        || c.GetCustomAttribute<AuthorizeAttribute>()?.Roles == "admin"
+        || c == typeof(AuthController)
+        || (c == typeof(BarracasController) && m.Name == nameof(BarracasController.Listar));
+
+    private static string Rota(Type c, MethodInfo m) =>
+        (c.GetCustomAttribute<RouteAttribute>()?.Template ?? "") + "/" +
+        (m.GetCustomAttributes().OfType<Microsoft.AspNetCore.Mvc.Routing.HttpMethodAttribute>().First().Template ?? "");
+
     [Fact]
-    public void Toda_acao_de_dono_tem_AcessoBarraca()
+    public void Toda_acao_de_barraca_tem_AcessoBarraca_com_parametro_na_rota()
     {
-        Type[] controllers = [typeof(BarracaItensController), typeof(AlugueisController),
-            typeof(DispositivosController), typeof(BarracasController)];
+        var controllers = typeof(AcessoBarracaAttribute).Assembly.GetTypes()
+            .Where(t => !t.IsAbstract && typeof(ControllerBase).IsAssignableFrom(t));
+        var vistas = 0;
 
         foreach (var c in controllers)
             foreach (var m in Actions(c))
             {
-                if (c == typeof(BarracasController) && m.Name == nameof(BarracasController.Listar)) continue;
+                if (Isenta(c, m)) continue;
+                vistas++;
                 var attr = m.GetCustomAttribute<AcessoBarracaAttribute>();
                 Assert.True(attr is not null, $"{c.Name}.{m.Name} sem [AcessoBarraca]");
+                Assert.True(Rota(c, m).Contains("{" + attr!.Parametro),
+                    $"{c.Name}.{m.Name}: rota '{Rota(c, m)}' não tem {{{attr.Parametro}}}");
             }
+        Assert.True(vistas > 0);
+    }
+
+    [Fact]
+    public void Atualizar_barraca_exige_soDono() =>
+        Assert.True(typeof(BarracasController).GetMethod(nameof(BarracasController.Atualizar))!
+            .GetCustomAttribute<AcessoBarracaAttribute>()!.SoDono);
+
+    private class FakeAcesso : IAcessoBarracaRepository
+    {
+        public Guid Barraca = Guid.NewGuid();
+        public Guid Item = Guid.NewGuid(), Preco = Guid.NewGuid(), Aluguel = Guid.NewGuid();
+        public Guid Dono = Guid.NewGuid(), Ajudante = Guid.NewGuid();
+
+        public Task<Guid?> BarracaDoItemAsync(Guid id) => Task.FromResult<Guid?>(id == Item ? Barraca : null);
+        public Task<Guid?> BarracaDoPrecoAsync(Guid id) => Task.FromResult<Guid?>(id == Preco ? Barraca : null);
+        public Task<Guid?> BarracaDoAluguelAsync(Guid id) => Task.FromResult<Guid?>(id == Aluguel ? Barraca : null);
+        public Task<PapelNaBarraca?> PapelAsync(Guid u, Guid b) => Task.FromResult<PapelNaBarraca?>(
+            b != Barraca ? null : u == Dono ? PapelNaBarraca.Dono : u == Ajudante ? PapelNaBarraca.Ajudante : null);
+    }
+
+    private static async Task<(int? status, bool passou)> Rodar(
+        FakeAcesso fake, OrigemBarraca origem, Guid idRota, Guid usuario, bool soDono)
+    {
+        var filtro = new AcessoBarracaAttribute.AcessoBarracaFilter(fake, origem, "id", soDono);
+        var http = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim(ClaimTypes.NameIdentifier, usuario.ToString())], "teste"))
+        };
+        var rota = new RouteData();
+        rota.Values["id"] = idRota.ToString();
+        var ac = new ActionContext(http, rota, new ActionDescriptor());
+        var ctx = new ActionExecutingContext(ac, [], new Dictionary<string, object?>(), new object());
+        var passou = false;
+        await filtro.OnActionExecutionAsync(ctx, () =>
+        {
+            passou = true;
+            return Task.FromResult(new ActionExecutedContext(ac, [], new object()));
+        });
+        return ((ctx.Result as ObjectResult)?.StatusCode, passou);
+    }
+
+    [Theory]
+    [InlineData(OrigemBarraca.Item)] [InlineData(OrigemBarraca.Preco)] [InlineData(OrigemBarraca.Aluguel)]
+    public async Task Filtro_por_origem_dono_ajudante_e_estranho(OrigemBarraca origem)
+    {
+        var f = new FakeAcesso();
+        var id = origem switch { OrigemBarraca.Item => f.Item, OrigemBarraca.Preco => f.Preco, _ => f.Aluguel };
+
+        Assert.Equal((null, true), await Rodar(f, origem, id, f.Dono, soDono: true));
+        Assert.Equal((null, true), await Rodar(f, origem, id, f.Ajudante, soDono: false));
+        Assert.Equal((403, false), await Rodar(f, origem, id, f.Ajudante, soDono: true));
+        Assert.Equal((404, false), await Rodar(f, origem, id, Guid.NewGuid(), soDono: false));
+        Assert.Equal((404, false), await Rodar(f, origem, Guid.NewGuid(), f.Dono, soDono: false));
+    }
+
+    [Fact]
+    public async Task Filtro_por_barraca_estranho_leva_404()
+    {
+        var f = new FakeAcesso();
+        Assert.Equal((null, true), await Rodar(f, OrigemBarraca.Barraca, f.Barraca, f.Dono, soDono: true));
+        Assert.Equal((404, false), await Rodar(f, OrigemBarraca.Barraca, f.Barraca, Guid.NewGuid(), soDono: false));
+    }
+
+    [Fact]
+    public void Trocar_senha_tem_limite_por_usuario()
+    {
+        var m = typeof(AuthController).GetMethod(nameof(AuthController.TrocarSenha))!;
+        Assert.Equal(SegurancaPublica.PoliticaTrocaSenha,
+            m.GetCustomAttribute<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName);
+
+        var id = Guid.NewGuid();
+        var logado = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, id.ToString())], "t"))
+        };
+        Assert.Equal("u:" + id, SegurancaPublica.ChaveUsuarioOuIp(logado));
+        Assert.StartsWith("ip:", SegurancaPublica.ChaveUsuarioOuIp(new DefaultHttpContext()));
     }
 
     [Fact]

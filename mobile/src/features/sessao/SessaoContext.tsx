@@ -70,7 +70,12 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   const sair = useCallback(async () => {
     try {
       // Antes de largar a sessão: o servidor precisa dela para saber de quem remover o push.
-      await authApi.sair((await tokenPushAtual()) ?? undefined);
+      // Sem rede o token push pode demorar para sair: espera no máximo 3 s e segue sem ele.
+      const tokenPush = await Promise.race([
+        tokenPushAtual(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+      ]);
+      await authApi.sair(tokenPush ?? undefined);
     } catch {
       // sem rede ou sessão já inválida: sai do mesmo jeito neste celular
     }

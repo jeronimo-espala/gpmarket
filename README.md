@@ -75,7 +75,7 @@ número e caractere especial, e sem conter o login.
 | GET  | `/api/auth/eu` | Usuário logado |
 | PUT  | `/api/auth/senha` | `{ "senhaAtual", "novaSenha" }` |
 
-A sessão vale 90 dias e é renovada a cada uso.
+A sessão vale 90 dias e é renovada ao ser usada, no máximo uma vez por hora. A troca de senha é limitada a 5 tentativas por minuto por usuário.
 
 ### Página e endpoints do admin
 
@@ -197,7 +197,7 @@ o dono simplesmente finaliza pelo app, como sempre.
   `X-Forwarded-For`, `CF-Connecting-IP` etc.) não alcança `/swagger` (404). Todas as outras rotas
   respondem pelo túnel e são protegidas por login (rotas do dono, `/api/auth`, `/api/admin`) ou
   são públicas de propósito (`/a`, `/cliente`, `/api/publico`). Configurável em
-  `Seguranca:RotasDoDonoSoNaRedeLocal`;
+  `Seguranca:RotasDoDonoSoNaRedeLocal` (o nome ficou, mas hoje a chave controla só o Swagger);
 - login limitado a 10 tentativas por minuto por IP;
 - os cabeçalhos de segurança e o 500 genérico valem para tudo, menos o Swagger.
 

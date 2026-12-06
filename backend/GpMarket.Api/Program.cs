@@ -87,6 +87,7 @@ app.UseStaticFiles(new StaticFileOptions
 });
 app.UseAuthentication();
 app.UseAuthorization();
+// Depois da autenticação de propósito: a política de troca de senha particiona pelo usuário logado.
 app.UseRateLimiter();
 app.MapControllers();
 

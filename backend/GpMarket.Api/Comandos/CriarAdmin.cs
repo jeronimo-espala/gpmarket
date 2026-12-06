@@ -17,6 +17,12 @@ public static class CriarAdmin
             Console.Error.WriteLine("Uso: dotnet run -- criar-admin <login>");
             return 1;
         }
+        var recusaLogin = ProblemaDoLogin(login, null);
+        if (recusaLogin is not null)
+        {
+            Console.Error.WriteLine(recusaLogin);
+            return 1;
+        }
 
         string senha, confirmacao;
         if (Console.IsInputRedirected)
@@ -47,6 +53,12 @@ public static class CriarAdmin
         var agora = escopo.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
 
         var usuario = await repo.ObterPorLoginAsync(login);
+        var recusa = ProblemaDoLogin(login, usuario);
+        if (recusa is not null)
+        {
+            Console.Error.WriteLine(recusa);
+            return 1;
+        }
         if (usuario is null)
         {
             var db = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -62,6 +74,15 @@ public static class CriarAdmin
 
         Console.WriteLine($"Admin {login} pronto.");
         return 0;
+    }
+
+    /// <summary>Por que o comando deve recusar este login (null = pode seguir). Admin existente passa: é a recuperação de senha.</summary>
+    public static string? ProblemaDoLogin(string login, Usuario? existente)
+    {
+        if (!UsuarioAdminService.LoginAceito(login)) return UsuarioAdminService.MensagemLoginInvalido;
+        if (existente is not null && existente.Papel != PapelUsuario.Admin)
+            return $"O usuário {login} já existe como {existente.Papel.ToString().ToLowerInvariant()}. Escolha outro login para o admin.";
+        return null;
     }
 
     private static string LerSenha(string pergunta)

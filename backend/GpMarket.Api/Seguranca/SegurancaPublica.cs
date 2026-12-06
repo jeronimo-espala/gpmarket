@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
@@ -9,7 +10,7 @@ namespace GpMarket.Api.Seguranca;
 /// os arquivos dela (/cliente), a página do admin (/admin) e todas as rotas de API (as do dono
 /// protegidas por login). Tudo, menos o Swagger, recebe cabeçalhos e erro genérico.
 ///
-/// - Limite de requisições por IP (rotas públicas e login): segura chute de códigos, robôs e spam de pedidos.
+/// - Limite de requisições por IP (rotas públicas e login) e por usuário (troca de senha): segura chute de códigos, robôs e spam de pedidos.
 /// - Cabeçalhos de segurança: CSP estrita (a página só roda scripts e estilos dela mesma),
 ///   sem iframe, sem referer (o código do aluguel está no endereço), sem cache.
 /// - Swagger só pela rede local: requisição que chegue por um proxy/túnel (cloudflared etc.)
@@ -21,12 +22,14 @@ public static class SegurancaPublica
     public const string PoliticaLeitura = "publico-leitura";
     public const string PoliticaEscrita = "publico-escrita";
     public const string PoliticaLogin = "login";
+    public const string PoliticaTrocaSenha = "troca-senha";
 
     // Por IP e por minuto. Folgado porque, na praia, muitos celulares saem pelo mesmo IP da
     // operadora (CGNAT): a página faz ~2 leituras por minuto e o cliente escreve poucas vezes.
     private const int LeiturasPorMinuto = 60;
     private const int EscritasPorMinuto = 20;
     private const int LoginsPorMinuto = 10;
+    private const int TrocasDeSenhaPorMinuto = 5;
 
     private static readonly string[] PrefixosPaginas = ["/a", "/cliente", "/admin"];
 
@@ -70,6 +73,7 @@ public static class SegurancaPublica
             o.AddPolicy(PoliticaLeitura, ctx => PorIp(ctx, LeiturasPorMinuto));
             o.AddPolicy(PoliticaEscrita, ctx => PorIp(ctx, EscritasPorMinuto));
             o.AddPolicy(PoliticaLogin, ctx => PorIp(ctx, LoginsPorMinuto));
+            o.AddPolicy(PoliticaTrocaSenha, ctx => PorUsuarioOuIp(ctx, TrocasDeSenhaPorMinuto));
             o.OnRejected = async (ctx, ct) =>
             {
                 var http = ctx.HttpContext;
@@ -89,6 +93,17 @@ public static class SegurancaPublica
 
         return services;
     }
+
+    /// <summary>Chave da partição: o usuário logado (claim NameIdentifier) ou, sem ele, o IP.</summary>
+    public static string ChaveUsuarioOuIp(HttpContext ctx) =>
+        ctx.User.FindFirstValue(ClaimTypes.NameIdentifier) is { Length: > 0 } id
+            ? "u:" + id
+            : "ip:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "sem-ip");
+
+    private static RateLimitPartition<string> PorUsuarioOuIp(HttpContext ctx, int limite) =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            ChaveUsuarioOuIp(ctx),
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = limite, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
 
     private static RateLimitPartition<string> PorIp(HttpContext ctx, int limite) =>
         RateLimitPartition.GetFixedWindowLimiter(

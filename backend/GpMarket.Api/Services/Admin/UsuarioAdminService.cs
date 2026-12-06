@@ -14,6 +14,12 @@ public partial class UsuarioAdminService(
     [GeneratedRegex("^[a-z0-9._-]{3,60}$")]
     private static partial Regex LoginValido();
 
+    /// <summary>Regra única do login (já aparado e em minúsculas); usada também pelo comando criar-admin.</summary>
+    public static bool LoginAceito(string login) => LoginValido().IsMatch(login);
+
+    public const string MensagemLoginInvalido =
+        "O usuário deve ter de 3 a 60 caracteres, só letras minúsculas sem acento, números, ponto, hífen ou sublinhado.";
+
     public async Task<Resultado<List<UsuarioAdminResponse>>> ListarAsync(string? papel, string? busca)
     {
         PapelUsuario? filtro = null;
@@ -119,7 +125,7 @@ public partial class UsuarioAdminService(
 
         var login = (r.Usuario ?? "").Trim().ToLowerInvariant();
         if (!LoginValido().IsMatch(login))
-            return Falha("O usuário deve ter de 3 a 60 caracteres, só letras minúsculas sem acento, números, ponto, hífen ou sublinhado.");
+            return Falha(MensagemLoginInvalido);
         if (string.IsNullOrWhiteSpace(r.Nome) || r.Nome.Trim().Length is < 2 or > 120)
             return Falha("O nome deve ter de 2 a 120 caracteres.");
         if (!TentarPapel(r.Papel, out var papel)) return Falha("Papel inválido.");

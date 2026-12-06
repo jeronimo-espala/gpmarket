@@ -23,6 +23,7 @@ export default function EscolherBarraca() {
   const [busca, setBusca] = useState('');
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [saindo, setSaindo] = useState(false);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -72,7 +73,20 @@ export default function EscolherBarraca() {
                 Suas barracas
               </Text>
               <IconeAcao icone="key-outline" rotulo="Trocar senha" onPress={() => router.push('/senha')} />
-              <IconeAcao icone="logout" rotulo="Sair" onPress={sair} />
+              <IconeAcao
+                icone="logout"
+                rotulo="Sair"
+                desabilitado={saindo}
+                onPress={async () => {
+                  if (saindo) return;
+                  setSaindo(true);
+                  try {
+                    await sair();
+                  } finally {
+                    setSaindo(false);
+                  }
+                }}
+              />
             </View>
             {erro && <Aviso texto={erro} />}
             {mostrarBusca && (
