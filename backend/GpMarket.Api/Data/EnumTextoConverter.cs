@@ -49,4 +49,11 @@ public static class EnumTextos
         [PlataformaDispositivo.Android] = "android",
         [PlataformaDispositivo.Ios] = "ios",
     };
+
+    public static readonly IReadOnlyDictionary<PapelUsuario, string> PapelUsuario = new Dictionary<PapelUsuario, string>
+    {
+        [Models.PapelUsuario.Admin] = "admin",
+        [Models.PapelUsuario.Dono] = "dono",
+        [Models.PapelUsuario.Ajudante] = "ajudante",
+    };
 }
