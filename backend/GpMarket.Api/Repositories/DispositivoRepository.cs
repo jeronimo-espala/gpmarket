@@ -9,8 +9,8 @@ public class DispositivoRepository(AppDbContext db) : IDispositivoRepository
     public Task<bool> BarracaExisteAsync(Guid barracaId) =>
         db.Barracas.AnyAsync(b => b.Id == barracaId);
 
-    public Task<BarracaDispositivo?> ObterPorTokenAsync(string token) =>
-        db.BarracaDispositivos.FirstOrDefaultAsync(d => d.TokenPush == token);
+    public Task<BarracaDispositivo?> ObterAsync(string token, Guid barracaId) =>
+        db.BarracaDispositivos.FirstOrDefaultAsync(d => d.TokenPush == token && d.BarracaId == barracaId);
 
     public Task<List<string>> ListarTokensAsync(Guid barracaId) =>
         db.BarracaDispositivos.AsNoTracking()
@@ -24,7 +24,7 @@ public class DispositivoRepository(AppDbContext db) : IDispositivoRepository
         await db.SaveChangesAsync();
     }
 
-    // Vem rastreado de ObterPorTokenAsync: basta salvar.
+    // Vem rastreado de ObterAsync: basta salvar.
     public async Task AtualizarAsync(BarracaDispositivo dispositivo) => await db.SaveChangesAsync();
 
     public async Task RemoverPorTokensAsync(IEnumerable<string> tokens)
@@ -33,4 +33,9 @@ public class DispositivoRepository(AppDbContext db) : IDispositivoRepository
         if (lista.Count == 0) return;
         await db.BarracaDispositivos.Where(d => lista.Contains(d.TokenPush)).ExecuteDeleteAsync();
     }
+
+    public async Task RemoverDoUsuarioAsync(Guid usuarioId, Guid? barracaId = null) =>
+        await db.BarracaDispositivos
+            .Where(d => d.UsuarioId == usuarioId && (barracaId == null || d.BarracaId == barracaId))
+            .ExecuteDeleteAsync();
 }

@@ -11,8 +11,8 @@ public class FakeDispositivoRepository : IDispositivoRepository
 
     public Task<bool> BarracaExisteAsync(Guid barracaId) => Task.FromResult(Barracas.Contains(barracaId));
 
-    public Task<BarracaDispositivo?> ObterPorTokenAsync(string token) =>
-        Task.FromResult(Dispositivos.FirstOrDefault(d => d.TokenPush == token));
+    public Task<BarracaDispositivo?> ObterAsync(string token, Guid barracaId) =>
+        Task.FromResult(Dispositivos.FirstOrDefault(d => d.TokenPush == token && d.BarracaId == barracaId));
 
     public Task<List<string>> ListarTokensAsync(Guid barracaId) =>
         Task.FromResult(Dispositivos.Where(d => d.BarracaId == barracaId).Select(d => d.TokenPush).ToList());
@@ -29,6 +29,12 @@ public class FakeDispositivoRepository : IDispositivoRepository
     {
         var remover = tokens.ToHashSet();
         Dispositivos.RemoveAll(d => remover.Contains(d.TokenPush));
+        return Task.CompletedTask;
+    }
+
+    public Task RemoverDoUsuarioAsync(Guid usuarioId, Guid? barracaId = null)
+    {
+        Dispositivos.RemoveAll(d => d.UsuarioId == usuarioId && (barracaId is null || d.BarracaId == barracaId));
         return Task.CompletedTask;
     }
 

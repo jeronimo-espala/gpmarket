@@ -15,7 +15,7 @@ public class DispositivosController(IDispositivoService service) : ControllerBas
     [HttpPut("api/barracas/{barracaId:guid}/dispositivos")]
     public async Task<IActionResult> Registrar(Guid barracaId, RegistrarDispositivoRequest request)
     {
-        var resultado = await service.RegistrarAsync(barracaId, request);
+        var resultado = await service.RegistrarAsync(barracaId, User.UsuarioId(), request);
         return resultado.Sucesso ? NoContent() : this.Responder(resultado).Result!;
     }
 }

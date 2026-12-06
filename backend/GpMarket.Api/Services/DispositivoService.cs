@@ -9,7 +9,7 @@ public class DispositivoService(IDispositivoRepository repository) : IDispositiv
 {
     private const int TamanhoMaximoToken = 255;
 
-    public async Task<Resultado<bool>> RegistrarAsync(Guid barracaId, RegistrarDispositivoRequest request)
+    public async Task<Resultado<bool>> RegistrarAsync(Guid barracaId, Guid usuarioId, RegistrarDispositivoRequest request)
     {
         var token = request.TokenPush?.Trim() ?? "";
         if (!TokenValido(token))
@@ -26,13 +26,14 @@ public class DispositivoService(IDispositivoRepository repository) : IDispositiv
             return Resultado<bool>.Erro(TipoFalha.NaoEncontrado, "Barraca não encontrada.");
 
         var agora = DateTime.UtcNow;
-        var existente = await repository.ObterPorTokenAsync(token);
+        var existente = await repository.ObterAsync(token, barracaId);
         if (existente is null)
         {
             await repository.AdicionarAsync(new BarracaDispositivo
             {
                 Id = Guid.NewGuid(),
                 BarracaId = barracaId,
+                UsuarioId = usuarioId,
                 TokenPush = token,
                 Plataforma = plataforma.Value,
                 CriadoEm = agora,
@@ -41,14 +42,16 @@ public class DispositivoService(IDispositivoRepository repository) : IDispositiv
         }
         else
         {
-            // Mesmo celular: passa a valer só para esta barraca.
-            existente.BarracaId = barracaId;
+            // Mesmo celular nesta barraca: passa a ser de quem registrou por último.
+            existente.UsuarioId = usuarioId;
             existente.Plataforma = plataforma.Value;
             existente.AtualizadoEm = agora;
             await repository.AtualizarAsync(existente);
         }
         return Resultado<bool>.Ok(true);
     }
+
+    public Task RemoverTokenAsync(string token) => repository.RemoverPorTokensAsync([token.Trim()]);
 
     /// <summary>Formato do token da Expo: ExponentPushToken[...] (ou o antigo ExpoPushToken[...]).</summary>
     private static bool TokenValido(string token) =>

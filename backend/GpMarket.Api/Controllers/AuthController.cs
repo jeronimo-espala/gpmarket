@@ -9,7 +9,7 @@ namespace GpMarket.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(IAuthService service) : ControllerBase
+public class AuthController(IAuthService service, IDispositivoService dispositivos) : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
@@ -17,11 +17,13 @@ public class AuthController(IAuthService service) : ControllerBase
     public async Task<ActionResult<LoginResponse>> Entrar(LoginRequest request)
         => this.Responder(await service.EntrarAsync(request));
 
-    // O TokenPush (remoção do aparelho nas notificações) entra na tarefa das notificações.
+    // Com TokenPush, o celular também deixa de receber notificações de todas as barracas.
     [HttpPost("logout")]
     public async Task<IActionResult> Sair(LogoutRequest? request)
     {
         await service.SairAsync(User.Token());
+        if (!string.IsNullOrWhiteSpace(request?.TokenPush))
+            await dispositivos.RemoverTokenAsync(request.TokenPush);
         return NoContent();
     }
 
