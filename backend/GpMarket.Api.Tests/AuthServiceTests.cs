@@ -94,10 +94,12 @@ public class AuthServiceTests
         relogio.Avancar(TimeSpan.FromMinutes(30));
         Assert.NotNull(await Service.ValidarSessaoAsync(token));
         Assert.Equal(original, repo.Sessoes.Single().ExpiraEm);
+        Assert.Equal(0, repo.Salvamentos);
 
         relogio.Avancar(TimeSpan.FromMinutes(31));
         Assert.NotNull(await Service.ValidarSessaoAsync(token));
         Assert.Equal(relogio.GetUtcNow().UtcDateTime.AddDays(90), repo.Sessoes.Single().ExpiraEm);
+        Assert.Equal(1, repo.Salvamentos);
     }
 
     [Fact]
@@ -138,5 +140,6 @@ public class AuthServiceTests
         Assert.Null(await Service.ValidarSessaoAsync(segundo));
         Assert.NotNull(await Service.ValidarSessaoAsync(primeiro));
         Assert.True(Senhas.Confere(u, "Nova-Senha-456"));
+        Assert.Equal(1, repo.Salvamentos);
     }
 }

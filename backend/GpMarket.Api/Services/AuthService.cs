@@ -9,13 +9,21 @@ public class AuthService(IUsuarioRepository repo, TimeProvider relogio) : IAuthS
 {
     private static readonly TimeSpan Validade = TimeSpan.FromDays(90);
     private static readonly TimeSpan IntervaloRenovacao = TimeSpan.FromHours(1);
+    // Usuário de mentira para gastar o mesmo tempo de hash quando o login não existe ou está inativo.
+    private static readonly Lazy<Usuario> UsuarioFalso = new(() =>
+    {
+        var u = new Usuario();
+        u.SenhaHash = Senhas.HashSenha(u, Senhas.NovoToken());
+        return u;
+    });
     private const string FalhaLogin = "Usuário ou senha inválidos.";
 
     public async Task<Resultado<LoginResponse>> EntrarAsync(LoginRequest r)
     {
         var login = (r.Usuario ?? "").Trim().ToLowerInvariant();
         var usuario = await repo.ObterPorLoginAsync(login);
-        if (usuario is null || !usuario.Ativo || !Senhas.Confere(usuario, r.Senha ?? ""))
+        var senhaConfere = Senhas.Confere(usuario ?? UsuarioFalso.Value, r.Senha ?? "");
+        if (usuario is null || !usuario.Ativo || !senhaConfere)
             return Resultado<LoginResponse>.Erro(TipoFalha.NaoAutorizado, FalhaLogin);
 
         var agora = relogio.GetUtcNow().UtcDateTime;

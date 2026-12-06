@@ -41,7 +41,13 @@ public class FakeUsuarioRepository : IUsuarioRepository
         return Task.CompletedTask;
     }
 
-    public Task SalvarAsync() => Task.CompletedTask;
+    public int Salvamentos { get; private set; }
+
+    public Task SalvarAsync()
+    {
+        Salvamentos++;
+        return Task.CompletedTask;
+    }
 
     public Usuario NovoUsuario(string login, string senha, bool ativo = true)
     {
