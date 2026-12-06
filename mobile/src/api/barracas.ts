@@ -17,17 +17,16 @@ export type Barraca = {
   ativa: boolean;
   criadoEm: string;
   atualizadoEm: string;
+  /** Papel de quem está logado nesta barraca. */
+  meuPapel: 'dono' | 'ajudante';
 };
 
-export type BarracaInput = Omit<Barraca, 'id' | 'criadoEm' | 'atualizadoEm'>;
+export type BarracaInput = Omit<Barraca, 'id' | 'criadoEm' | 'atualizadoEm' | 'meuPapel'>;
 
 export const barracasApi = {
   listar: (busca?: string) =>
     request<Barraca[]>(`/api/barracas${busca ? `?busca=${encodeURIComponent(busca)}` : ''}`),
   obter: (id: string) => request<Barraca>(`/api/barracas/${id}`),
-  criar: (data: BarracaInput) =>
-    request<Barraca>('/api/barracas', { method: 'POST', body: JSON.stringify(data) }),
   atualizar: (id: string, data: BarracaInput) =>
     request<Barraca>(`/api/barracas/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-  excluir: (id: string) => request<void>(`/api/barracas/${id}`, { method: 'DELETE' }),
 };

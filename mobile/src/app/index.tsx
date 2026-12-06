@@ -6,13 +6,18 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Barraca, barracasApi } from '../api/barracas';
 import { mensagemDe } from '../api/http';
 import { Aviso } from '../components/Aviso';
-import { Botao } from '../components/Botao';
 import { Campo } from '../components/Campo';
+import { IconeAcao } from '../components/Tela';
+import { useSessao } from '../features/sessao/SessaoContext';
 import { Toldo } from '../components/Toldo';
 import { colors, fonts, size, space, toque } from '../theme';
 
+// A barraca única abre sozinha só na primeira vez da sessão do app; voltar à lista não reabre.
+let abriuUnica = false;
+
 export default function EscolherBarraca() {
   const router = useRouter();
+  const { sair } = useSessao();
   const insets = useSafeAreaInsets();
   const [barracas, setBarracas] = useState<Barraca[] | null>(null);
   const [busca, setBusca] = useState('');
@@ -23,15 +28,20 @@ export default function EscolherBarraca() {
     setCarregando(true);
     setErro(null);
     try {
-      setBarracas(await barracasApi.listar());
+      const lista = await barracasApi.listar();
+      setBarracas(lista);
+      if (lista.length === 1 && !abriuUnica) {
+        abriuUnica = true;
+        router.push({ pathname: '/barraca/[id]', params: { id: lista[0].id } });
+      }
     } catch (e) {
       setErro(mensagemDe(e));
     } finally {
       setCarregando(false);
     }
-  }, []);
+  }, [router]);
 
-  // recarrega sempre que a tela volta ao foco (ex.: depois de cadastrar)
+  // recarrega sempre que a tela volta ao foco
   useFocusEffect(
     useCallback(() => {
       carregar();
@@ -57,9 +67,13 @@ export default function EscolherBarraca() {
         }
         ListHeaderComponent={
           <View>
-            <Text style={styles.titulo} accessibilityRole="header">
-              Suas barracas
-            </Text>
+            <View style={styles.topo}>
+              <Text style={styles.titulo} accessibilityRole="header">
+                Suas barracas
+              </Text>
+              <IconeAcao icone="key-outline" rotulo="Trocar senha" onPress={() => router.push('/senha')} />
+              <IconeAcao icone="logout" rotulo="Sair" onPress={sair} />
+            </View>
             {erro && <Aviso texto={erro} />}
             {mostrarBusca && (
               <Campo
@@ -78,7 +92,7 @@ export default function EscolherBarraca() {
             <Text style={styles.vazio}>
               {termo
                 ? `Nenhuma barraca com "${busca.trim()}".`
-                : 'Cadastre sua barraca para começar a montar a tabela de preços e alugar.'}
+                : 'Você ainda não está em nenhuma barraca. Fale com o administrador.'}
             </Text>
           ) : undefined
         }
@@ -101,14 +115,6 @@ export default function EscolherBarraca() {
           </Pressable>
         )}
       />
-
-      <View style={[styles.rodape, { paddingBottom: insets.bottom + space.md }]}>
-        <Botao
-          titulo="Cadastrar barraca"
-          variante={barracas?.length ? 'contorno' : 'principal'}
-          onPress={() => router.push('/barraca/editar')}
-        />
-      </View>
     </View>
   );
 }
@@ -116,12 +122,12 @@ export default function EscolherBarraca() {
 const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: colors.areia },
   lista: { paddingHorizontal: space.md + 4, paddingBottom: space.lg },
+  topo: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space.md, marginBottom: space.md },
   titulo: {
+    flex: 1,
     fontFamily: fonts.numero,
     fontSize: size.grande,
     color: colors.tinta,
-    marginTop: space.md,
-    marginBottom: space.md,
   },
   linha: {
     flexDirection: 'row',
@@ -141,5 +147,4 @@ const styles = StyleSheet.create({
     marginTop: space.sm,
     maxWidth: 320,
   },
-  rodape: { paddingHorizontal: space.md, paddingTop: space.sm },
 });

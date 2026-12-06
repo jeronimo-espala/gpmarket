@@ -50,7 +50,7 @@ export default function BarracaLayout() {
         subtitulo={barraca ? `${barraca.praia}, ${barraca.cidade}/${barraca.estado}` : undefined}
         onVoltar={() => router.back()}
         acao={
-          barraca && (
+          barraca?.meuPapel === 'dono' && (
             <IconeAcao
               icone="pencil-outline"
               rotulo="Editar barraca"

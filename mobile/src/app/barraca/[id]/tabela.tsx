@@ -26,6 +26,7 @@ const ordenarPrecos = (precos: Preco[]) =>
  */
 export default function Tabela() {
   const barraca = useBarraca();
+  const podeEditar = barraca.meuPapel === 'dono';
   const [itens, setItens] = useState<Item[] | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -84,18 +85,19 @@ export default function Tabela() {
                   key={item.id}
                   item={item}
                   primeiro={i === 0}
+                  somenteLeitura={!podeEditar}
                   onEditar={() => setItemAberto(item)}
                   onEditarPreco={(preco) => setPrecoAberto({ item, preco })}
                   onNovoPreco={() => setPrecoAberto({ item })}
                 />
               ))}
             </View>
-            <Text style={styles.dica}>Toque num item ou num preço para editar.</Text>
+            {podeEditar && <Text style={styles.dica}>Toque num item ou num preço para editar.</Text>}
           </>
         )}
       </ScrollView>
 
-      {itens && (
+      {itens && podeEditar && (
         <View style={styles.rodape}>
           <Botao titulo="Adicionar item" variante={vazia ? 'principal' : 'contorno'} onPress={() => setItemAberto(null)} />
         </View>
@@ -110,12 +112,13 @@ export default function Tabela() {
 type LinhaItemProps = {
   item: Item;
   primeiro: boolean;
+  somenteLeitura: boolean;
   onEditar: () => void;
   onEditarPreco: (p: Preco) => void;
   onNovoPreco: () => void;
 };
 
-function LinhaItem({ item, primeiro, onEditar, onEditarPreco, onNovoPreco }: LinhaItemProps) {
+function LinhaItem({ item, primeiro, somenteLeitura, onEditar, onEditarPreco, onNovoPreco }: LinhaItemProps) {
   const precos = ordenarPrecos(item.precos);
   const semPrecoAtivo = item.ativo && !precos.some((p) => p.ativo);
 
@@ -123,11 +126,12 @@ function LinhaItem({ item, primeiro, onEditar, onEditarPreco, onNovoPreco }: Lin
     <View style={[styles.item, !primeiro && styles.itemSeparado]}>
       <Pressable
         onPress={onEditar}
+        disabled={somenteLeitura}
         android_ripple={{ color: 'rgba(255,255,255,0.12)' }}
         style={styles.itemCabeca}
-        accessibilityRole="button"
+        accessibilityRole={somenteLeitura ? 'text' : 'button'}
         accessibilityLabel={`${item.nome}, ${item.quantidadeTotal} unidades${item.ativo ? '' : ', desativado'}`}
-        accessibilityHint="Editar item"
+        accessibilityHint={somenteLeitura ? undefined : 'Editar item'}
       >
         <Text style={[styles.itemNome, !item.ativo && styles.itemNomeInativo]} numberOfLines={2}>
           {item.nome}
@@ -140,11 +144,12 @@ function LinhaItem({ item, primeiro, onEditar, onEditarPreco, onNovoPreco }: Lin
         <Pressable
           key={p.id}
           onPress={() => onEditarPreco(p)}
+          disabled={somenteLeitura}
           android_ripple={{ color: 'rgba(255,255,255,0.12)' }}
           style={styles.preco}
-          accessibilityRole="button"
+          accessibilityRole={somenteLeitura ? 'text' : 'button'}
           accessibilityLabel={`${nomeModalidade(p.modalidade, p.duracaoHoras)}, ${reais(p.valor)}${p.ativo ? '' : ', desativado'}`}
-          accessibilityHint="Editar preço"
+          accessibilityHint={somenteLeitura ? undefined : 'Editar preço'}
         >
           <Text style={[styles.precoNome, !p.ativo && styles.apagado]}>
             {nomeModalidade(p.modalidade, p.duracaoHoras)}
@@ -158,6 +163,7 @@ function LinhaItem({ item, primeiro, onEditar, onEditarPreco, onNovoPreco }: Lin
 
       {semPrecoAtivo && <Text style={styles.nota}>Sem preço ativo: ainda não dá para alugar este item.</Text>}
 
+      {!somenteLeitura && (
       <Pressable
         onPress={onNovoPreco}
         style={styles.novoPreco}
@@ -168,6 +174,7 @@ function LinhaItem({ item, primeiro, onEditar, onEditarPreco, onNovoPreco }: Lin
         <MaterialCommunityIcons name="plus" size={20} color={colors.lona} />
         <Text style={styles.novoPrecoTexto}>Adicionar preço</Text>
       </Pressable>
+      )}
     </View>
   );
 }
