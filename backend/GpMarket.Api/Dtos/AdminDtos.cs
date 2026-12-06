@@ -28,22 +28,14 @@ public record RedefinirSenhaRequest([Required, StringLength(128)] string NovaSen
 
 public record UsuarioResumo(Guid Id, string Nome, string Usuario);
 
-/// <summary>Mesmos campos (e a mesma validação) de <see cref="BarracaRequest"/>, mais dono e ajudantes.</summary>
+/// <summary>
+/// Os dados da barraca ficam em <see cref="BarracaRequest"/> (única fonte das validações, Pix incluso);
+/// aqui só entram dono e ajudantes. JSON: { "barraca": {...}, "donoId": "...", "ajudanteIds": [...] }.
+/// </summary>
 public record BarracaAdminRequest(
-    string Nome,
-    string? Descricao,
-    string? Telefone,
-    string Praia,
-    string Cidade,
-    string Estado,
-    double? Latitude,
-    double? Longitude,
-    string? PixTipoChave,
-    string? PixChave,
-    Guid DonoId,
-    List<Guid> AjudanteIds,
-    bool Ativa = true)
-    : BarracaRequest(Nome, Descricao, Telefone, Praia, Cidade, Estado, Latitude, Longitude, PixTipoChave, PixChave, Ativa);
+    [Required] BarracaRequest Barraca,
+    [Required] Guid DonoId,
+    [Required] List<Guid> AjudanteIds);
 
 public record BarracaAdminResponse(
     Guid Id,

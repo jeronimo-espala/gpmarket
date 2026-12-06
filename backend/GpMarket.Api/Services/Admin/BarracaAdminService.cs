@@ -26,7 +26,7 @@ public class BarracaAdminService(
         var erro = await DefinirPessoasAsync(barraca, r, agora);
         if (erro is not null) return Resultado<BarracaAdminResponse>.Erro(TipoFalha.Invalido, erro);
 
-        BarracaService.Aplicar(barraca, r, agora);
+        BarracaService.Aplicar(barraca, r.Barraca, agora);
         await repo.AdicionarAsync(barraca);
         return Resultado<BarracaAdminResponse>.Ok(ToResponse(barraca));
     }
@@ -43,7 +43,7 @@ public class BarracaAdminService(
         var erro = await DefinirPessoasAsync(barraca, r, agora);
         if (erro is not null) return Resultado<BarracaAdminResponse>.Erro(TipoFalha.Invalido, erro);
 
-        BarracaService.Aplicar(barraca, r, agora);
+        BarracaService.Aplicar(barraca, r.Barraca, agora);
         await repo.SalvarAsync();
 
         // Quem saiu da barraca deixa de receber os avisos dela.

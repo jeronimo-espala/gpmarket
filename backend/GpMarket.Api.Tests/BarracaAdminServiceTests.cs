@@ -17,7 +17,7 @@ public class BarracaAdminServiceTests
     private Usuario Ajudante(string login, bool ativo = true) => usuarios.NovoUsuario(login, "x", ativo, PapelUsuario.Ajudante);
 
     private static BarracaAdminRequest Req(Guid donoId, params Guid[] ajudantes) =>
-        new("Barraca X", null, null, "Praia", "Santos", "sp", null, null, null, null, donoId, [.. ajudantes]);
+        new(new("Barraca X", null, null, "Praia", "Santos", "sp", null, null, null, null), donoId, [.. ajudantes]);
 
     [Fact]
     public async Task Criar_grava_barraca_normalizada_com_dono_e_ajudantes()
