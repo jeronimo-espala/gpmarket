@@ -9,7 +9,7 @@ namespace GpMarket.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(IAuthService service, IDispositivoService dispositivos) : ControllerBase
+public class AuthController(IAuthService service, IDispositivoService dispositivos, ILogger<AuthController> logger) : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
@@ -21,9 +21,19 @@ public class AuthController(IAuthService service, IDispositivoService dispositiv
     [HttpPost("logout")]
     public async Task<IActionResult> Sair(LogoutRequest? request)
     {
-        await service.SairAsync(User.Token());
+        // Primeiro o push, depois a sessão; falha na limpeza do push nunca impede o logout.
         if (!string.IsNullOrWhiteSpace(request?.TokenPush))
-            await dispositivos.RemoverTokenAsync(request.TokenPush);
+        {
+            try
+            {
+                await dispositivos.RemoverTokenAsync(request.TokenPush);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Não foi possível remover o token de push no logout.");
+            }
+        }
+        await service.SairAsync(User.Token());
         return NoContent();
     }
 
