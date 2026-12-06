@@ -56,9 +56,9 @@ public static partial class ChavePix
         switch (tipo)
         {
             case TipoChavePix.Cpf:
-                return digitos.Length == 11 && SoNumerosESeparadores(chave) && DigitosOk(digitos, 9, [10, 9, 8, 7, 6, 5, 4, 3, 2]) ? digitos : null;
+                return Cpf.Normalizar(chave);
             case TipoChavePix.Cnpj:
-                return digitos.Length == 14 && SoNumerosESeparadores(chave) && DigitosOk(digitos, 12, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) ? digitos : null;
+                return digitos.Length == 14 && SoNumerosESeparadores(chave) && Cpf.DigitosOk(digitos, 12, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) ? digitos : null;
             case TipoChavePix.Email:
                 var email = chave.ToLowerInvariant();
                 return email.Length <= 77 && Email().IsMatch(email) ? email : null;
@@ -75,23 +75,6 @@ public static partial class ChavePix
     }
 
     private static bool SoNumerosESeparadores(string s) => s.All(c => char.IsAsciiDigit(c) || c is '.' or '-' or '/' or ' ');
-
-    // Dígitos verificadores de CPF/CNPJ (módulo 11). Sequências repetidas (111.111.111-11) não valem.
-    private static bool DigitosOk(string n, int tamanhoBase, int[] pesos)
-    {
-        if (n.Distinct().Count() == 1) return false;
-        for (var k = 0; k < 2; k++)
-        {
-            var tamanho = tamanhoBase + k;
-            var p = k == 0 ? pesos : [pesos[0] + 1, .. pesos];
-            var soma = 0;
-            for (var i = 0; i < tamanho; i++) soma += (n[i] - '0') * p[i];
-            var resto = soma % 11;
-            var dv = resto < 2 ? 0 : 11 - resto;
-            if (n[tamanho] - '0' != dv) return false;
-        }
-        return true;
-    }
 
     [GeneratedRegex(@"^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$")]
     private static partial Regex Email();
