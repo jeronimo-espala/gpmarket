@@ -12,6 +12,7 @@ import { Aviso } from '../../../components/Aviso';
 import { Botao } from '../../../components/Botao';
 import { Toldo } from '../../../components/Toldo';
 import { resumoItens } from '../../../features/aluguel/FichaAluguel';
+import { abrirWhatsApp } from '../../../lib/whatsapp';
 import { colors, fonts, size, space } from '../../../theme';
 
 // Enquanto o QR está na tela, confere se o cliente já mandou a localização.
@@ -73,9 +74,17 @@ export default function QrAluguel() {
   const lado = Math.min(width - 96, 320);
   const recebida = aluguel?.latitude != null;
 
+  const mensagem = (link: string) =>
+    `Seu aluguel na praia: ${link}\n\nAbra o link para enviar sua localização e, quando terminar, pedir para encerrar.`;
+
   const compartilhar = () => {
     if (!aluguel) return;
-    Share.share({ message: `Seu aluguel na praia: ${aluguel.linkCliente}` }).catch(() => {});
+    Share.share({ message: mensagem(aluguel.linkCliente) }).catch(() => {});
+  };
+
+  const whatsApp = () => {
+    if (!aluguel?.clienteTelefone) return;
+    abrirWhatsApp(aluguel.clienteTelefone, mensagem(aluguel.linkCliente)).catch(() => {});
   };
 
   return (
@@ -129,7 +138,11 @@ export default function QrAluguel() {
 
       <View style={styles.rodape}>
         <Botao titulo={recebida ? 'Pronto' : 'Fechar'} variante="escuro" onPress={() => router.back()} />
-        <Botao titulo="Enviar o link por mensagem" variante="contorno" onPress={compartilhar} desabilitado={!aluguel} />
+        {aluguel?.clienteTelefone ? (
+          <Botao titulo="Enviar o link pelo WhatsApp" variante="contorno" onPress={whatsApp} />
+        ) : (
+          <Botao titulo="Enviar o link por mensagem" variante="contorno" onPress={compartilhar} desabilitado={!aluguel} />
+        )}
       </View>
     </View>
   );

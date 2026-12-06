@@ -22,6 +22,15 @@ public static class EnumTextos
         [ModalidadeCobranca.Periodo] = "periodo",
     };
 
+    public static readonly IReadOnlyDictionary<TipoChavePix, string> TipoChavePix = new Dictionary<TipoChavePix, string>
+    {
+        [Models.TipoChavePix.Cpf] = "cpf",
+        [Models.TipoChavePix.Cnpj] = "cnpj",
+        [Models.TipoChavePix.Email] = "email",
+        [Models.TipoChavePix.Telefone] = "telefone",
+        [Models.TipoChavePix.Aleatoria] = "aleatoria",
+    };
+
     public static readonly IReadOnlyDictionary<StatusAluguel, string> StatusAluguel = new Dictionary<StatusAluguel, string>
     {
         [Models.StatusAluguel.Ativo] = "ativo",
@@ -33,5 +42,11 @@ public static class EnumTextos
     {
         [Models.OrigemLocalizacao.Cliente] = "cliente",
         [Models.OrigemLocalizacao.Manual] = "manual",
+    };
+
+    public static readonly IReadOnlyDictionary<PlataformaDispositivo, string> Plataforma = new Dictionary<PlataformaDispositivo, string>
+    {
+        [PlataformaDispositivo.Android] = "android",
+        [PlataformaDispositivo.Ios] = "ios",
     };
 }

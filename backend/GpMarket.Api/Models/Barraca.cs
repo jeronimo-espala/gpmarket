@@ -14,10 +14,21 @@ public class Barraca
     public string Estado { get; set; } = string.Empty; // UF, ex: "SP"
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
+    public TipoChavePix? PixTipoChave { get; set; }
+    public string? PixChave { get; set; } // já normalizada para o tipo (ver Services/ChavePix.cs)
     public bool Ativa { get; set; } = true;
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }
 
     public List<BarracaItem> Itens { get; set; } = [];
     public List<Aluguel> Alugueis { get; set; } = [];
+}
+
+public enum TipoChavePix
+{
+    Cpf,
+    Cnpj,
+    Email,
+    Telefone,
+    Aleatoria
 }

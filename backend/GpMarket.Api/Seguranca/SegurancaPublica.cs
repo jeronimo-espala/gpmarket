@@ -1,0 +1,154 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GpMarket.Api.Seguranca;
+
+/// <summary>
+/// Proteções da parte da API que fica aberta na internet: a página do QR (/a/{codigo}),
+/// os arquivos dela (/cliente) e as rotas que ela chama (/api/publico).
+///
+/// - Limite de requisições por IP: segura chute de códigos, robôs e spam de pedidos.
+/// - Cabeçalhos de segurança: CSP estrita (a página só roda scripts e estilos dela mesma),
+///   sem iframe, sem referer (o código do aluguel está no endereço), sem cache.
+/// - Rotas do dono só pela rede local: o app do dono ainda não tem login, então qualquer
+///   requisição que chegue por um proxy/túnel (cloudflared etc.) só alcança as rotas públicas.
+/// - Erro inesperado numa rota pública vira um 500 genérico, sem detalhes internos.
+/// </summary>
+public static class SegurancaPublica
+{
+    public const string PoliticaLeitura = "publico-leitura";
+    public const string PoliticaEscrita = "publico-escrita";
+
+    // Por IP e por minuto. Folgado porque, na praia, muitos celulares saem pelo mesmo IP da
+    // operadora (CGNAT): a página faz ~2 leituras por minuto e o cliente escreve poucas vezes.
+    private const int LeiturasPorMinuto = 60;
+    private const int EscritasPorMinuto = 20;
+
+    private static readonly string[] PrefixosPublicos = ["/a", "/api/publico", "/cliente"];
+
+    // Cabeçalhos que um proxy/túnel acrescenta. O app do dono fala direto com a API na rede local.
+    private static readonly string[] CabecalhosDeProxy = ["X-Forwarded-For", "Forwarded", "CF-Connecting-IP", "X-Real-IP"];
+
+    private const string CspPagina =
+        "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; " +
+        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; " +
+        "require-trusted-types-for 'script'";
+
+    private const string CspApi = "default-src 'none'; frame-ancestors 'none'";
+
+    public static bool EhRotaPublica(PathString caminho) =>
+        PrefixosPublicos.Any(p => caminho.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase));
+
+    public static IServiceCollection AddSegurancaPublica(this IServiceCollection services)
+    {
+        // O IP real do cliente vem do cabeçalho do túnel, aceito só quando a conexão chega de um
+        // proxy conhecido (por padrão, a própria máquina: é onde o cloudflared roda).
+        services.Configure<ForwardedHeadersOptions>(o =>
+        {
+            o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            o.ForwardLimit = 1;
+        });
+
+        services.AddRateLimiter(o =>
+        {
+            o.AddPolicy(PoliticaLeitura, ctx => PorIp(ctx, LeiturasPorMinuto));
+            o.AddPolicy(PoliticaEscrita, ctx => PorIp(ctx, EscritasPorMinuto));
+            o.OnRejected = async (ctx, ct) =>
+            {
+                var http = ctx.HttpContext;
+                http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(SegurancaPublica))
+                    .LogWarning("Limite de requisições atingido: {Ip} {Metodo} {Caminho}",
+                        http.Connection.RemoteIpAddress, http.Request.Method, http.Request.Path);
+                if (ctx.Lease.TryGetMetadata(MetadataName.RetryAfter, out var espera))
+                    http.Response.Headers.RetryAfter = ((int)Math.Ceiling(espera.TotalSeconds)).ToString();
+                http.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                await http.Response.WriteAsJsonAsync(new ProblemDetails
+                {
+                    Status = StatusCodes.Status429TooManyRequests,
+                    Detail = "Muitas tentativas. Espere um minuto e tente de novo."
+                }, ct);
+            };
+        });
+
+        return services;
+    }
+
+    private static RateLimitPartition<string> PorIp(HttpContext ctx, int limite) =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            ctx.Connection.RemoteIpAddress?.ToString() ?? "sem-ip",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = limite,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            });
+
+    /// <summary>Vai antes de tudo no pipeline (antes de UseForwardedHeaders consumir os cabeçalhos).</summary>
+    public static WebApplication UseSegurancaPublica(this WebApplication app)
+    {
+        var soRedeLocalParaDono = app.Configuration.GetValue("Seguranca:RotasDoDonoSoNaRedeLocal", true);
+        var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(SegurancaPublica));
+
+        app.Use(async (ctx, next) =>
+        {
+            var publica = EhRotaPublica(ctx.Request.Path);
+
+            if (!publica && soRedeLocalParaDono && CabecalhosDeProxy.Any(ctx.Request.Headers.ContainsKey))
+            {
+                // 404, e não 403: de fora, as rotas do dono simplesmente não existem.
+                ctx.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+
+            ctx.Response.OnStarting(() =>
+            {
+                var h = ctx.Response.Headers;
+                h.XContentTypeOptions = "nosniff";
+                h.XFrameOptions = "DENY";
+                h["Referrer-Policy"] = "no-referrer";
+                h["Cross-Origin-Opener-Policy"] = "same-origin";
+                if (publica)
+                {
+                    var pagina = ctx.Request.Path.StartsWithSegments("/a") || ctx.Request.Path.StartsWithSegments("/cliente");
+                    h.ContentSecurityPolicy = pagina ? CspPagina : CspApi;
+                    h["Permissions-Policy"] = "geolocation=(self), camera=(), microphone=(), payment=(), usb=()";
+                    if (ctx.Request.IsHttps) h.StrictTransportSecurity = "max-age=31536000";
+                }
+                return Task.CompletedTask;
+            });
+
+            if (!publica)
+            {
+                await next();
+                return;
+            }
+
+            try
+            {
+                await next();
+            }
+            catch (BadHttpRequestException ex) when (!ctx.Response.HasStarted)
+            {
+                // Corpo grande demais, requisição malformada etc.: o status vem do próprio servidor.
+                ctx.Response.Clear();
+                ctx.Response.StatusCode = ex.StatusCode;
+            }
+            catch (Exception ex) when (!ctx.Response.HasStarted)
+            {
+                // Não deixa a página de erro detalhada do ambiente de desenvolvimento vazar pela internet.
+                logger.LogError(ex, "Erro na rota pública {Caminho}", ctx.Request.Path);
+                ctx.Response.Clear();
+                ctx.Response.StatusCode = StatusCodes.Status500InternalServerError;
+                await ctx.Response.WriteAsJsonAsync(new ProblemDetails
+                {
+                    Status = StatusCodes.Status500InternalServerError,
+                    Detail = "Algo deu errado. Tente de novo em instantes."
+                });
+            }
+        });
+
+        app.UseForwardedHeaders();
+        return app;
+    }
+}

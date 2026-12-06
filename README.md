@@ -58,6 +58,11 @@ dotnet run
 | PUT    | `/api/barracas/{id}`    | Atualiza |
 | DELETE | `/api/barracas/{id}`    | Exclui |
 
+A barraca pode ter uma chave Pix (`pixTipoChave`: `cpf`, `cnpj`, `email`, `telefone` ou `aleatoria`,
+e `pixChave`). As duas vão juntas ou ficam as duas vazias. O back-end valida (inclusive os
+dígitos de CPF/CNPJ) e grava a chave no formato que o Pix exige: CPF/CNPJ só com dígitos,
+telefone `+55DDDNUMERO`, e-mail minúsculo e chave aleatória como UUID minúsculo.
+
 ### Endpoints de Itens e Preços
 
 Itens são genéricos (guarda-sol, cadeira de praia, mesa...) e controlados por quantidade.
@@ -105,6 +110,44 @@ Diária: blocos de 24h.
 
 O endereço base do link fica em `appsettings.json` (`Aluguel:LinkClienteBase`).
 
+### Página do cliente (QR)
+
+A própria API serve a página em `/a/{codigoAcesso}` (`wwwroot/cliente`: `index.html`, `pagina.js`,
+`pagina.css`, sem framework). Ela mostra o resumo do aluguel, o botão para enviar a localização
+e o botão **"Quero encerrar o aluguel"**, que chamam as rotas de `api/publico`.
+
+**Pedido de encerramento.** O cliente pede pela página (`PUT .../pedido-encerramento`) e o app do
+dono mostra o aluguel no topo da lista "Na rua", com uma faixa vermelha e vibração. O aluguel
+continua `ativo` até o dono finalizar, mas **o tempo cobrado para na hora do pedido**. O cliente
+(`DELETE .../pedido-encerramento`) ou o dono (`DELETE api/alugueis/{id}/pedido-encerramento`)
+podem desfazer o pedido: aí o tempo volta a contar desde o início. Se o cliente for até a barraca,
+o dono simplesmente finaliza pelo app, como sempre.
+
+**Segurança da parte pública** (`Seguranca/SegurancaPublica.cs`):
+
+- limite por IP: 60 leituras e 20 escritas por minuto (429 com `Retry-After`);
+- o código do link é validado (10 caracteres do alfabeto gerado) antes de ir ao banco;
+- CSP estrita (só scripts e estilos da própria página, com Trusted Types), sem iframe,
+  `Referrer-Policy: no-referrer` (o código está no endereço), sem cache nas respostas da API;
+- sem CORS nas rotas públicas: outro site não consegue chamar a API pelo navegador do cliente;
+- corpo de no máximo 1 KB nas rotas públicas (64 KB no resto);
+- erro inesperado vira um 500 genérico, sem a página de detalhes do ambiente de desenvolvimento;
+- **rotas do dono só pela rede local**: o app do dono ainda não tem login, então uma requisição
+  que chega por proxy/túnel (tem `X-Forwarded-For`, `CF-Connecting-IP` etc.) só alcança
+  `/a`, `/cliente` e `/api/publico`; o resto (inclusive o Swagger) responde 404. Configurável em
+  `Seguranca:RotasDoDonoSoNaRedeLocal`, mas **só desligue depois que existir login**.
+
+O navegador só libera a localização em página **https**. Para testar com o celular, abra um
+túnel https para a API e use o endereço dele no link:
+
+```bash
+cloudflared tunnel --url http://localhost:5080        # mostra https://<algo>.trycloudflare.com
+Aluguel__LinkClienteBase=https://<algo>.trycloudflare.com/a dotnet run
+```
+
+O endereço do túnel muda a cada vez. Pelo túnel só a parte pública responde (ver acima), mas
+ainda assim feche quando terminar de testar. O app continua usando a `EXPO_PUBLIC_API_URL` de sempre.
+
 ## 3. Mobile
 
 ```bash
@@ -131,6 +174,9 @@ Antes de dar como pronto: `npm run typecheck`.
   - `aluguel/novo.tsx`: escolher itens, opção de preço e quantidade; o tempo começa a contar ao criar.
   - `aluguel/[id]/qr.tsx`: QR do `linkCliente` com o brilho da tela no máximo.
   - `aluguel/[id]/index.tsx`: detalhe, encerrar (com valor combinado) e cancelar.
+  - `aluguel/[id]/pix.tsx`: abre depois de encerrar e mostra o QR do Pix já com o valor, ou envia
+    a chave e o Pix copia e cola pelo WhatsApp. O código é o BR Code estático, gerado no celular
+    (`src/lib/pix.ts`). O app não confirma o pagamento: o dono confere no banco.
 - O valor que corre nas fichas é calculado no app (`src/lib/tempo.ts`), com a mesma regra de
   `CalculoAluguel.cs`: se mudar uma, mude a outra.
 - `src/components/`: peças visuais reutilizáveis (Botao, Campo, Folha, Toldo...).
@@ -151,6 +197,22 @@ quem usa o app **na areia, sob sol forte e com uma mão só**:
 
 App **GpMarket**, package `br.com.gpmarket.app` (definido em `app.json`; **não muda depois de publicar**).
 
-Antes de gerar o app para a loja, o mapa (`react-native-maps`) precisa de uma chave do Google Maps:
-ative o *Maps SDK for Android* no Google Cloud e informe a chave no plugin `react-native-maps`
-(`androidGoogleMapsApiKey`) em `app.json`. No Expo Go o mapa funciona sem chave.
+As chaves do Google **não ficam no git** (o repositório é público). O `app.config.js` as lê do ambiente:
+
+- `GOOGLE_MAPS_API_KEY`: chave do *Maps SDK for Android* (mapa do `react-native-maps`).
+  No Expo Go o mapa funciona sem chave.
+- `GOOGLE_SERVICES_JSON`: caminho do `google-services.json` do Firebase (push no Android).
+  Padrão: `./google-services.json`.
+
+No computador, copie `mobile/.env.example` para `mobile/.env.local` e coloque o
+`google-services.json` (baixado do console do Firebase) em `mobile/`. Os dois ficam fora do git.
+
+Para o build na EAS, cadastre as mesmas variáveis no projeto:
+
+```bash
+eas env:create --name GOOGLE_MAPS_API_KEY --value <chave> --visibility sensitive --environment production --environment preview --environment development
+eas env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret --environment production --environment preview --environment development
+```
+
+Restrinja as duas chaves no Google Cloud Console: só apps Android com o package
+`br.com.gpmarket.app` e o SHA-1 do certificado (`eas credentials` mostra o SHA-1).

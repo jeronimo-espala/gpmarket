@@ -23,11 +23,18 @@ public class Aluguel
     public StatusAluguel Status { get; set; } = StatusAluguel.Ativo;
     public DateTime IniciadoEm { get; set; }
     public DateTime? FinalizadoEm { get; set; } // preenchido quando sai de Ativo
+
+    // O cliente pediu pela página do QR para encerrar. Continua Ativo até o dono finalizar,
+    // mas o tempo cobrado para aqui. Volta a null se o pedido for desfeito.
+    public DateTime? EncerramentoSolicitadoEm { get; set; }
     public decimal? ValorTotal { get; set; } // calculado ao finalizar; o dono pode editar
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }
 
     public List<AluguelItem> Itens { get; set; } = [];
+
+    /// <summary>Até quando o tempo conta: o pedido do cliente, o fim do aluguel ou agora.</summary>
+    public DateTime FimDaCobranca(DateTime agora) => EncerramentoSolicitadoEm ?? FinalizadoEm ?? agora;
 }
 
 /// <summary>Gravado no banco como 'ativo' / 'finalizado' / 'cancelado'.</summary>

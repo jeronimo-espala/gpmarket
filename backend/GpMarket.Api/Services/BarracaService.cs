@@ -1,3 +1,4 @@
+using GpMarket.Api.Data;
 using GpMarket.Api.Dtos;
 using GpMarket.Api.Models;
 using GpMarket.Api.Repositories;
@@ -58,11 +59,14 @@ public class BarracaService(IBarracaRepository repository) : IBarracaService
         b.Estado = r.Estado.Trim().ToUpperInvariant();
         b.Latitude = r.Latitude;
         b.Longitude = r.Longitude;
+        (b.PixTipoChave, b.PixChave) = ChavePix.Normalizar(r.PixTipoChave, r.PixChave);
         b.Ativa = r.Ativa;
         b.AtualizadoEm = agora;
     }
 
     private static BarracaResponse ToResponse(Barraca b) => new(
         b.Id, b.Nome, b.Descricao, b.Telefone, b.Praia, b.Cidade, b.Estado,
-        b.Latitude, b.Longitude, b.Ativa, b.CriadoEm, b.AtualizadoEm);
+        b.Latitude, b.Longitude,
+        b.PixTipoChave is { } tipo ? EnumTextos.TipoChavePix[tipo] : null, b.PixChave,
+        b.Ativa, b.CriadoEm, b.AtualizadoEm);
 }

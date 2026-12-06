@@ -11,7 +11,8 @@ import { IconeAcao, Tela } from '../../../components/Tela';
 import { FinalizarFolha } from '../../../features/aluguel/FinalizarFolha';
 import { MapaPonto } from '../../../features/barraca/MapaPonto';
 import { nomeModalidade, reais } from '../../../lib/formato';
-import { duracao, horario, passouDoBloco, useAgora, valorAte } from '../../../lib/tempo';
+import { duracao, fimDaCobranca, horario, passouDoBloco, useAgora, valorAte } from '../../../lib/tempo';
+import { abrirWhatsApp } from '../../../lib/whatsapp';
 import { colors, fonts, raio, size, space } from '../../../theme';
 
 const RECARREGAR_MS = 20000;
@@ -25,6 +26,7 @@ export default function DetalheAluguel() {
   const [erro, setErro] = useState<string | null>(null);
   const [finalizando, setFinalizando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
+  const [desfazendo, setDesfazendo] = useState(false);
 
   const carregar = useCallback(
     () =>
@@ -68,11 +70,37 @@ export default function DetalheAluguel() {
     ]);
   };
 
+  const desfazerPedido = () => {
+    if (!aluguel) return;
+    Alert.alert(
+      'Cliente vai continuar?',
+      'O pedido de encerramento sai e o tempo volta a contar desde o início do aluguel.',
+      [
+        { text: 'Voltar', style: 'cancel' },
+        {
+          text: 'Continuar aluguel',
+          onPress: async () => {
+            setDesfazendo(true);
+            try {
+              setAluguel(await alugueisApi.desfazerPedidoEncerramento(aluguel.id));
+              setErro(null);
+            } catch (e) {
+              setErro(mensagemDe(e));
+            } finally {
+              setDesfazendo(false);
+            }
+          },
+        },
+      ],
+    );
+  };
+
   const finalizado = (a: Aluguel) => {
     Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm).catch(() => {});
     setFinalizando(false);
     setAluguel(a);
-    router.back();
+    // Já cobra: QR do Pix ou envio pelo WhatsApp. "Pronto" lá volta para a lista.
+    router.replace({ pathname: '/aluguel/[id]/pix', params: { id: a.id } });
   };
 
   if (!aluguel) {
@@ -86,10 +114,12 @@ export default function DetalheAluguel() {
   }
 
   const ativo = aluguel.status === 'ativo';
-  const fim = aluguel.finalizadoEm ? new Date(aluguel.finalizadoEm).getTime() : agora;
+  // Pedido do cliente: o tempo cobrado para na hora do pedido, mesmo com o aluguel ativo.
+  const pedido = ativo ? aluguel.encerramentoSolicitadoEm : null;
+  const fim = fimDaCobranca(aluguel, agora);
   const tempo = duracao(fim - new Date(aluguel.iniciadoEm).getTime());
-  const valorAgora = valorAte(aluguel.itens, aluguel.iniciadoEm, agora);
-  const estourados = ativo ? passouDoBloco(aluguel.itens, aluguel.iniciadoEm, agora) : [];
+  const valorAgora = valorAte(aluguel.itens, aluguel.iniciadoEm, fim);
+  const estourados = ativo && !pedido ? passouDoBloco(aluguel.itens, aluguel.iniciadoEm, agora) : [];
   const temLocal = aluguel.latitude != null && aluguel.longitude != null;
 
   const subtitulo = ativo
@@ -111,32 +141,63 @@ export default function DetalheAluguel() {
         )
       }
       rodape={
-        ativo && (
-          <>
-            <Botao
-              titulo="Encerrar e cobrar"
-              onPress={() => setFinalizando(true)}
-              extra={<Text style={styles.botaoValor}>{reais(valorAgora)}</Text>}
-            />
-            <Botao titulo="Cancelar aluguel" variante="perigo" onPress={cancelar} carregando={cancelando} />
-          </>
+        aluguel.status === 'finalizado' ? (
+          <Botao
+            titulo="Cobrar com Pix"
+            variante="contorno"
+            onPress={() => router.push({ pathname: '/aluguel/[id]/pix', params: { id: aluguel.id } })}
+          />
+        ) : (
+          ativo && (
+            <>
+              <Botao
+                titulo="Encerrar e cobrar"
+                onPress={() => setFinalizando(true)}
+                extra={<Text style={styles.botaoValor}>{reais(valorAgora)}</Text>}
+              />
+              <Botao titulo="Cancelar aluguel" variante="perigo" onPress={cancelar} carregando={cancelando} />
+            </>
+          )
         )
       }
     >
       <ScrollView contentContainerStyle={styles.conteudo}>
         {erro && <Aviso texto={erro} />}
 
+        {pedido && (
+          <View style={styles.pedido} accessibilityRole="alert">
+            <View style={styles.pedidoTopo}>
+              <MaterialCommunityIcons name="hand-wave" size={26} color={colors.papel} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.pedidoTitulo}>Cliente pediu para encerrar às {horario(pedido, agora)}</Text>
+                <Text style={styles.pedidoTexto}>Vá até ele cobrar ou encerre por aqui se ele vier na barraca.</Text>
+              </View>
+            </View>
+            <Botao
+              titulo="Cliente vai continuar"
+              variante="contorno"
+              onPress={desfazerPedido}
+              carregando={desfazendo}
+              style={styles.pedidoBotao}
+            />
+          </View>
+        )}
+
         <View style={styles.placar}>
           <View>
-            <Text style={styles.placarRotulo}>{ativo ? 'Na rua há' : 'Ficou'}</Text>
+            <Text style={styles.placarRotulo}>{pedido ? 'Ficou' : ativo ? 'Na rua há' : 'Ficou'}</Text>
             <Text style={styles.placarNumero}>{tempo}</Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={styles.placarRotulo}>
-              {ativo ? 'Até agora' : aluguel.status === 'finalizado' ? 'Cobrado' : 'Cancelado'}
+              {pedido ? 'A cobrar' : ativo ? 'Até agora' : aluguel.status === 'finalizado' ? 'Cobrado' : 'Cancelado'}
             </Text>
             <Text style={[styles.placarNumero, aluguel.status === 'cancelado' && styles.placarMenor]}>
-              {ativo ? reais(valorAgora) : aluguel.status === 'finalizado' ? reais(aluguel.valorTotal ?? 0) : 'sem cobrança'}
+              {ativo
+                ? reais(valorAgora)
+                : aluguel.status === 'finalizado'
+                  ? reais(aluguel.valorTotal ?? 0)
+                  : 'sem cobrança'}
             </Text>
           </View>
         </View>
@@ -205,6 +266,14 @@ export default function DetalheAluguel() {
             onPress={() => Linking.openURL(`tel:${aluguel.clienteTelefone!.replace(/[^\d+]/g, '')}`)}
           />
         )}
+        {aluguel.clienteTelefone && (
+          <Botao
+            titulo="Mandar WhatsApp"
+            variante="contorno"
+            style={{ marginTop: space.sm }}
+            onPress={() => abrirWhatsApp(aluguel.clienteTelefone!)}
+          />
+        )}
       </ScrollView>
 
       {ativo && (
@@ -221,6 +290,26 @@ export default function DetalheAluguel() {
 
 const styles = StyleSheet.create({
   conteudo: { paddingHorizontal: space.md, paddingBottom: space.xl },
+  pedido: {
+    backgroundColor: colors.sinal,
+    borderRadius: 18,
+    padding: space.md,
+    marginBottom: space.sm,
+    gap: space.sm,
+  },
+  pedidoTopo: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
+  pedidoTitulo: {
+    fontFamily: fonts.titulo,
+    fontSize: size.destaque + 2,
+    color: colors.papel,
+  },
+  pedidoTexto: {
+    fontFamily: fonts.textoMedio,
+    fontSize: size.corpo,
+    lineHeight: 22,
+    color: colors.papel,
+  },
+  pedidoBotao: { backgroundColor: colors.papel },
   placar: {
     flexDirection: 'row',
     justifyContent: 'space-between',

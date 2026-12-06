@@ -10,6 +10,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<BarracaPreco> BarracaPrecos => Set<BarracaPreco>();
     public DbSet<Aluguel> Alugueis => Set<Aluguel>();
     public DbSet<AluguelItem> AluguelItens => Set<AluguelItem>();
+    public DbSet<BarracaDispositivo> BarracaDispositivos => Set<BarracaDispositivo>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,6 +27,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(b => b.Estado).HasColumnName("estado").HasMaxLength(2).IsFixedLength().IsRequired();
             e.Property(b => b.Latitude).HasColumnName("latitude");
             e.Property(b => b.Longitude).HasColumnName("longitude");
+            e.Property(b => b.PixTipoChave).HasColumnName("pix_tipo_chave").HasMaxLength(20)
+                .HasConversion(new EnumTextoConverter<TipoChavePix>(EnumTextos.TipoChavePix));
+            e.Property(b => b.PixChave).HasColumnName("pix_chave").HasMaxLength(77);
             e.Property(b => b.Ativa).HasColumnName("ativa").HasDefaultValue(true);
             e.Property(b => b.CriadoEm).HasColumnName("criado_em");
             e.Property(b => b.AtualizadoEm).HasColumnName("atualizado_em");
@@ -91,6 +95,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasConversion(new EnumTextoConverter<StatusAluguel>(EnumTextos.StatusAluguel));
             e.Property(a => a.IniciadoEm).HasColumnName("iniciado_em");
             e.Property(a => a.FinalizadoEm).HasColumnName("finalizado_em");
+            e.Property(a => a.EncerramentoSolicitadoEm).HasColumnName("encerramento_solicitado_em");
             e.Property(a => a.ValorTotal).HasColumnName("valor_total").HasPrecision(10, 2);
             e.Property(a => a.CriadoEm).HasColumnName("criado_em");
             e.Property(a => a.AtualizadoEm).HasColumnName("atualizado_em");
@@ -126,6 +131,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .WithMany()
                 .HasForeignKey(i => i.BarracaItemId)
                 .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<BarracaDispositivo>(e =>
+        {
+            e.ToTable("barraca_dispositivos");
+            e.HasKey(d => d.Id);
+            e.Property(d => d.Id).HasColumnName("id");
+            e.Property(d => d.BarracaId).HasColumnName("barraca_id");
+            e.Property(d => d.TokenPush).HasColumnName("token_push").HasMaxLength(255).IsRequired();
+            e.Property(d => d.Plataforma).HasColumnName("plataforma").HasMaxLength(10)
+                .HasConversion(new EnumTextoConverter<PlataformaDispositivo>(EnumTextos.Plataforma));
+            e.Property(d => d.CriadoEm).HasColumnName("criado_em");
+            e.Property(d => d.AtualizadoEm).HasColumnName("atualizado_em");
+            e.HasIndex(d => d.TokenPush).IsUnique();
+            e.HasIndex(d => d.BarracaId);
+            e.HasOne(d => d.Barraca)
+                .WithMany()
+                .HasForeignKey(d => d.BarracaId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

@@ -1,24 +1,39 @@
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Barraca, BarracaInput, barracasApi } from '../../api/barracas';
 import { mensagemDe } from '../../api/http';
 import { Aviso } from '../../components/Aviso';
 import { Botao } from '../../components/Botao';
 import { Campo } from '../../components/Campo';
+import { Escolha } from '../../components/Escolha';
 import { Interruptor } from '../../components/Interruptor';
 import { Tela } from '../../components/Tela';
 import { LocalBarraca } from '../../features/barraca/LocalBarraca';
 import type { Ponto } from '../../features/barraca/MapaPonto';
-import { space } from '../../theme';
+import { TIPOS_CHAVE, TipoChavePix, chaveParaMostrar } from '../../lib/pix';
+import { colors, fonts, size, space } from '../../theme';
 
-type Form = Record<'nome' | 'descricao' | 'telefone' | 'praia' | 'cidade' | 'estado', string> & {
+type Form = Record<'nome' | 'descricao' | 'telefone' | 'praia' | 'cidade' | 'estado' | 'pixChave', string> & {
   ativa: boolean;
   local: Ponto | null;
+  pixTipo: TipoChavePix | '';
 };
 
 const vazio: Form = {
   nome: '', descricao: '', telefone: '', praia: '', cidade: '', estado: '', ativa: true, local: null,
+  pixTipo: '', pixChave: '',
+};
+
+type Teclado = 'number-pad' | 'phone-pad' | 'email-address' | 'default';
+
+// Como cada tipo de chave é digitado.
+const CAMPO_PIX: Record<TipoChavePix, { placeholder: string; teclado: Teclado }> = {
+  cpf: { placeholder: '000.000.000-00', teclado: 'number-pad' },
+  cnpj: { placeholder: '00.000.000/0000-00', teclado: 'number-pad' },
+  telefone: { placeholder: '(21) 99999-0000', teclado: 'phone-pad' },
+  email: { placeholder: 'voce@email.com', teclado: 'email-address' },
+  aleatoria: { placeholder: 'Copie do app do banco', teclado: 'default' },
 };
 
 function paraForm(b: Barraca): Form {
@@ -31,6 +46,8 @@ function paraForm(b: Barraca): Form {
     estado: b.estado,
     local: b.latitude != null && b.longitude != null ? { latitude: b.latitude, longitude: b.longitude } : null,
     ativa: b.ativa,
+    pixTipo: b.pixTipoChave ?? '',
+    pixChave: b.pixTipoChave && b.pixChave ? chaveParaMostrar(b.pixTipoChave, b.pixChave) : '',
   };
 }
 
@@ -60,6 +77,7 @@ export default function EditarBarraca() {
     praia: !form.praia.trim(),
     cidade: !form.cidade.trim(),
     estado: form.estado.trim().length !== 2,
+    pixTipo: !!form.pixChave.trim() && !form.pixTipo,
   };
 
   const salvar = async () => {
@@ -75,6 +93,9 @@ export default function EditarBarraca() {
       estado: form.estado.trim().toUpperCase(),
       latitude: form.local?.latitude ?? null,
       longitude: form.local?.longitude ?? null,
+      // Chave apagada: a barraca fica sem Pix.
+      pixTipoChave: form.pixChave.trim() && form.pixTipo ? form.pixTipo : null,
+      pixChave: form.pixChave.trim() && form.pixTipo ? form.pixChave.trim() : null,
       ativa: form.ativa,
     };
 
@@ -178,6 +199,24 @@ export default function EditarBarraca() {
           style={{ minHeight: 88, textAlignVertical: 'top' }}
         />
         <LocalBarraca ponto={form.local} onChange={set('local')} />
+
+        <Text style={styles.secao}>Pix para cobrar</Text>
+        <Text style={styles.secaoAjuda}>
+          Opcional. Com a chave, ao encerrar um aluguel o app mostra o QR do Pix já com o valor e manda pelo WhatsApp.
+        </Text>
+        <Escolha opcoes={TIPOS_CHAVE} valor={form.pixTipo} onChange={set('pixTipo')} quebrar />
+        {tentou && faltando.pixTipo && <Aviso texto="Escolha o tipo da chave Pix." />}
+        <Campo
+          rotulo="Chave Pix"
+          placeholder={form.pixTipo ? CAMPO_PIX[form.pixTipo].placeholder : 'Escolha o tipo acima'}
+          value={form.pixChave}
+          onChangeText={set('pixChave')}
+          keyboardType={form.pixTipo ? CAMPO_PIX[form.pixTipo].teclado : 'default'}
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!!form.pixTipo}
+          ajuda="Para tirar o Pix da barraca, apague a chave."
+        />
         <Interruptor
           rotulo="Barraca ativa"
           descricao="Desative quando a barraca não estiver funcionando."
@@ -194,4 +233,12 @@ export default function EditarBarraca() {
 const styles = StyleSheet.create({
   conteudo: { paddingHorizontal: space.md + 4, paddingBottom: space.xl },
   linha: { flexDirection: 'row', gap: 12 },
+  secao: { fontFamily: fonts.titulo, fontSize: 22, color: colors.tinta, marginTop: space.md },
+  secaoAjuda: {
+    fontFamily: fonts.texto,
+    fontSize: size.pequeno + 1,
+    lineHeight: 20,
+    color: colors.tintaSuave,
+    marginBottom: space.sm,
+  },
 });

@@ -1,4 +1,5 @@
 import { request } from './http';
+import type { TipoChavePix } from '../lib/pix';
 
 export type Barraca = {
   id: string;
@@ -10,6 +11,9 @@ export type Barraca = {
   estado: string;
   latitude: number | null;
   longitude: number | null;
+  /** Chave Pix para cobrar com QR/copia e cola. Vem no formato do Pix (ex.: +5521999998888). */
+  pixTipoChave: TipoChavePix | null;
+  pixChave: string | null;
   ativa: boolean;
   criadoEm: string;
   atualizadoEm: string;

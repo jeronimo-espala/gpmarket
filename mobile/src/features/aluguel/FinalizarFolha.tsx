@@ -7,7 +7,7 @@ import { Botao } from '../../components/Botao';
 import { Campo } from '../../components/Campo';
 import { Folha } from '../../components/Folha';
 import { lerValor, reais, valorParaCampo } from '../../lib/formato';
-import { duracao, valorAte } from '../../lib/tempo';
+import { duracao, fimDaCobranca, valorAte } from '../../lib/tempo';
 import { colors, fonts, size, space } from '../../theme';
 
 type Props = {
@@ -28,11 +28,12 @@ export function FinalizarFolha({ aluguel, visivel, onFechar, onFinalizado }: Pro
   const [erro, setErro] = useState<string | null>(null);
 
   // Congela o tempo quando a folha abre: o valor não muda enquanto o dono conversa com o cliente.
+  // Se o cliente pediu para encerrar pelo QR, o tempo vai só até o pedido.
   useEffect(() => {
     if (!visivel) return;
-    const agora = Date.now();
-    setFim(agora);
-    setValor(valorParaCampo(valorAte(aluguel.itens, aluguel.iniciadoEm, agora)));
+    const ate = fimDaCobranca(aluguel);
+    setFim(ate);
+    setValor(valorParaCampo(valorAte(aluguel.itens, aluguel.iniciadoEm, ate)));
     setErro(null);
     // só ao abrir: se a tela recarregar o aluguel, não apaga o valor que o dono digitou
     // eslint-disable-next-line react-hooks/exhaustive-deps

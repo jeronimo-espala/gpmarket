@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import { Aluguel, alugueisApi } from '../../../api/alugueis';
 import { mensagemDe } from '../../../api/http';
 import { Aviso } from '../../../components/Aviso';
@@ -8,11 +9,21 @@ import { Botao } from '../../../components/Botao';
 import { FichaAluguel } from '../../../features/aluguel/FichaAluguel';
 import { useBarraca } from '../../../features/barraca/BarracaContext';
 import { reais } from '../../../lib/formato';
-import { useAgora, valorAte } from '../../../lib/tempo';
+import { fimDaCobranca, useAgora, valorAte } from '../../../lib/tempo';
 import { colors, fonts, size, space } from '../../../theme';
 
-// Recarrega de tempos em tempos para ver a localização que o cliente mandou pelo QR.
-const RECARREGAR_MS = 30000;
+// Recarrega de tempos em tempos para ver a localização e os pedidos de encerramento do QR.
+const RECARREGAR_MS = 3000;
+
+/** Pedidos de encerramento primeiro (o mais antigo antes); depois os aluguéis mais antigos. */
+function ordenar(lista: Aluguel[]): Aluguel[] {
+  return [...lista].sort((a, b) => {
+    const pa = a.encerramentoSolicitadoEm, pb = b.encerramentoSolicitadoEm;
+    if (pa && pb) return pa.localeCompare(pb);
+    if (pa || pb) return pa ? -1 : 1;
+    return a.iniciadoEm.localeCompare(b.iniciadoEm);
+  });
+}
 
 /** Aluguéis ativos: o que está na areia agora, com tempo e valor correndo. */
 export default function NaRua() {
@@ -22,14 +33,20 @@ export default function NaRua() {
   const [alugueis, setAlugueis] = useState<Aluguel[] | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // Pedidos já vistos, para vibrar só quando chega um novo (e não na primeira carga).
+  const pedidosVistos = useRef<Set<string> | null>(null);
 
   const carregar = useCallback(
     async (silencioso = false) => {
       if (!silencioso) setCarregando(true);
       try {
         const lista = await alugueisApi.listar(barraca.id, 'ativo');
-        // mais antigos primeiro: são os que o dono precisa encerrar antes
-        setAlugueis(lista.sort((a, b) => a.iniciadoEm.localeCompare(b.iniciadoEm)));
+        const pedidos = new Set(lista.filter((a) => a.encerramentoSolicitadoEm).map((a) => a.id));
+        if (pedidosVistos.current && [...pedidos].some((id) => !pedidosVistos.current!.has(id))) {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+        }
+        pedidosVistos.current = pedidos;
+        setAlugueis(ordenar(lista));
         setErro(null);
       } catch (e) {
         if (!silencioso) setErro(mensagemDe(e));
@@ -48,7 +65,7 @@ export default function NaRua() {
     }, [carregar]),
   );
 
-  const total = alugueis?.reduce((s, a) => s + valorAte(a.itens, a.iniciadoEm, agora), 0) ?? 0;
+  const total = alugueis?.reduce((s, a) => s + valorAte(a.itens, a.iniciadoEm, fimDaCobranca(a, agora)), 0) ?? 0;
   const vazio = alugueis?.length === 0;
 
   return (

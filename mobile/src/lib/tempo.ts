@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AluguelItem } from '../api/alugueis';
+import type { Aluguel, AluguelItem } from '../api/alugueis';
 
 /** Hora atual que se atualiza sozinha: o cronômetro das fichas. */
 export function useAgora(intervaloMs = 15000): number {
@@ -41,6 +41,18 @@ export function unidades(i: Pick<AluguelItem, 'modalidade' | 'duracaoHoras'>, ho
 export function valorAte(itens: AluguelItem[], inicioIso: string, fim = Date.now()): number {
   const horas = (fim - new Date(inicioIso).getTime()) / 3600000;
   return itens.reduce((s, i) => s + i.valorUnitario * i.quantidade * unidades(i, horas), 0);
+}
+
+/**
+ * Até quando o tempo conta (mesma regra de Aluguel.FimDaCobranca na API): o pedido de
+ * encerramento do cliente, o fim do aluguel ou agora.
+ */
+export function fimDaCobranca(
+  a: Pick<Aluguel, 'encerramentoSolicitadoEm' | 'finalizadoEm'>,
+  agora = Date.now(),
+): number {
+  const fim = a.encerramentoSolicitadoEm ?? a.finalizadoEm;
+  return fim ? Math.min(new Date(fim).getTime(), agora) : agora;
 }
 
 /** Itens de período ou diária cujo primeiro bloco já passou: o valor subiu. */

@@ -2,11 +2,13 @@ using System.Security.Cryptography;
 using GpMarket.Api.Data;
 using GpMarket.Api.Dtos;
 using GpMarket.Api.Models;
+using GpMarket.Api.Notificacoes;
 using GpMarket.Api.Repositories;
 
 namespace GpMarket.Api.Services;
 
-public class AluguelService(IAluguelRepository repository, IConfiguration config) : IAluguelService
+public class AluguelService(IAluguelRepository repository, IConfiguration config, IFilaNotificacoes notificacoes)
+    : IAluguelService
 {
     private const string CaracteresCodigo = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
     private const int TamanhoCodigo = 10;
@@ -141,8 +143,9 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
         var agora = DateTime.UtcNow;
         aluguel.Status = StatusAluguel.Finalizado;
         aluguel.FinalizadoEm = agora;
-        // Valor negociado com o cliente, ou o calculado pela regra.
-        aluguel.ValorTotal = request.ValorTotal ?? CalculoAluguel.ValorTotal(aluguel.Itens, aluguel.IniciadoEm, agora);
+        // Valor negociado com o cliente, ou o calculado pela regra (até o pedido do cliente, se houve).
+        aluguel.ValorTotal = request.ValorTotal
+            ?? CalculoAluguel.ValorTotal(aluguel.Itens, aluguel.IniciadoEm, aluguel.FimDaCobranca(agora));
         aluguel.AtualizadoEm = agora;
 
         await repository.AtualizarAsync(aluguel);
@@ -168,29 +171,43 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
         return Resultado<AluguelResponse>.Ok(ToResponse(aluguel));
     }
 
+    public async Task<Resultado<AluguelResponse>> DesfazerPedidoEncerramentoAsync(Guid id)
+    {
+        var aluguel = await repository.ObterPorIdAsync(id);
+        if (aluguel is null)
+            return Resultado<AluguelResponse>.Erro(TipoFalha.NaoEncontrado, "Aluguel não encontrado.");
+        if (aluguel.Status != StatusAluguel.Ativo)
+            return Resultado<AluguelResponse>.Erro(TipoFalha.Conflito,
+                $"Aluguel já está {EnumTextos.StatusAluguel[aluguel.Status]}.");
+
+        if (aluguel.EncerramentoSolicitadoEm is not null)
+        {
+            aluguel.EncerramentoSolicitadoEm = null;
+            aluguel.AtualizadoEm = DateTime.UtcNow;
+            await repository.AtualizarAsync(aluguel);
+        }
+        return Resultado<AluguelResponse>.Ok(ToResponse(aluguel));
+    }
+
     public async Task<Resultado<AluguelPublicoResponse>> ObterPublicoAsync(string codigoAcesso)
     {
-        var aluguel = await repository.ObterPorCodigoAcessoAsync(codigoAcesso);
+        var (aluguel, falha) = await ObterAtivoPorCodigoAsync(codigoAcesso);
         if (aluguel is null)
-            return Resultado<AluguelPublicoResponse>.Erro(TipoFalha.NaoEncontrado, "Aluguel não encontrado.");
-        if (aluguel.Status != StatusAluguel.Ativo)
-            return Resultado<AluguelPublicoResponse>.Erro(TipoFalha.Expirado, "Este aluguel já foi encerrado.");
+            return Resultado<AluguelPublicoResponse>.Erro(falha!.Value.Tipo, falha.Value.Mensagem);
 
         var itens = aluguel.Itens.Select(i => new AluguelPublicoItemResponse(
             i.BarracaItem!.Nome, i.Quantidade, EnumTextos.Modalidade[i.Modalidade], i.DuracaoHoras, i.ValorUnitario)).ToList();
 
         return Resultado<AluguelPublicoResponse>.Ok(new AluguelPublicoResponse(
             aluguel.Barraca!.Nome, aluguel.Barraca.Praia, EnumTextos.StatusAluguel[aluguel.Status],
-            aluguel.Latitude is not null, itens));
+            aluguel.Latitude is not null, aluguel.EncerramentoSolicitadoEm, itens));
     }
 
     public async Task<Resultado<bool>> RegistrarLocalizacaoAsync(string codigoAcesso, LocalizacaoRequest request)
     {
-        var aluguel = await repository.ObterPorCodigoAcessoAsync(codigoAcesso);
+        var (aluguel, falha) = await ObterAtivoPorCodigoAsync(codigoAcesso);
         if (aluguel is null)
-            return Resultado<bool>.Erro(TipoFalha.NaoEncontrado, "Aluguel não encontrado.");
-        if (aluguel.Status != StatusAluguel.Ativo)
-            return Resultado<bool>.Erro(TipoFalha.Expirado, "Este aluguel já foi encerrado.");
+            return Resultado<bool>.Erro(falha!.Value.Tipo, falha.Value.Mensagem);
 
         var agora = DateTime.UtcNow;
         aluguel.Latitude = request.Latitude;
@@ -203,6 +220,62 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
         await repository.AtualizarAsync(aluguel);
         return Resultado<bool>.Ok(true);
     }
+
+    public async Task<Resultado<bool>> PedirEncerramentoAsync(string codigoAcesso)
+    {
+        var (aluguel, falha) = await ObterAtivoPorCodigoAsync(codigoAcesso);
+        if (aluguel is null)
+            return Resultado<bool>.Erro(falha!.Value.Tipo, falha.Value.Mensagem);
+
+        // Pedir de novo não muda a hora: vale o primeiro pedido (não dá para empurrar o fim).
+        if (aluguel.EncerramentoSolicitadoEm is null)
+        {
+            var agora = DateTime.UtcNow;
+            aluguel.EncerramentoSolicitadoEm = agora;
+            aluguel.AtualizadoEm = agora;
+            await repository.AtualizarAsync(aluguel);
+
+            // Push para os celulares da barraca, enviado em segundo plano (ver Notificacoes/).
+            notificacoes.Enfileirar(new AvisoPedidoEncerramento(aluguel.BarracaId, aluguel.Id, aluguel.ClienteNome));
+        }
+        return Resultado<bool>.Ok(true);
+    }
+
+    public async Task<Resultado<bool>> DesfazerPedidoEncerramentoAsync(string codigoAcesso)
+    {
+        var (aluguel, falha) = await ObterAtivoPorCodigoAsync(codigoAcesso);
+        if (aluguel is null)
+            return Resultado<bool>.Erro(falha!.Value.Tipo, falha.Value.Mensagem);
+
+        if (aluguel.EncerramentoSolicitadoEm is not null)
+        {
+            aluguel.EncerramentoSolicitadoEm = null;
+            aluguel.AtualizadoEm = DateTime.UtcNow;
+            await repository.AtualizarAsync(aluguel);
+        }
+        return Resultado<bool>.Ok(true);
+    }
+
+    /// <summary>
+    /// Busca o aluguel pelo código do link e só devolve se ainda estiver ativo.
+    /// Código fora do formato nem vai ao banco: quem chuta códigos recebe 404 sem custo.
+    /// </summary>
+    private async Task<(Aluguel? Aluguel, (TipoFalha Tipo, string Mensagem)? Falha)> ObterAtivoPorCodigoAsync(string codigoAcesso)
+    {
+        if (!CodigoAcessoValido(codigoAcesso))
+            return (null, (TipoFalha.NaoEncontrado, "Aluguel não encontrado."));
+
+        var aluguel = await repository.ObterPorCodigoAcessoAsync(codigoAcesso);
+        if (aluguel is null)
+            return (null, (TipoFalha.NaoEncontrado, "Aluguel não encontrado."));
+        if (aluguel.Status != StatusAluguel.Ativo)
+            return (null, (TipoFalha.Expirado, "Este aluguel já foi encerrado."));
+        return (aluguel, null);
+    }
+
+    /// <summary>Mesmo formato que <see cref="GerarCodigoAcessoAsync"/> gera.</summary>
+    public static bool CodigoAcessoValido(string? codigo) =>
+        codigo is { Length: TamanhoCodigo } && codigo.All(CaracteresCodigo.Contains);
 
     private async Task<string> GerarCodigoAcessoAsync()
     {
@@ -224,14 +297,11 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
 
     private AluguelResponse ToResponse(Aluguel a, List<string>? avisos = null)
     {
-        // Ativo: quanto daria se finalizasse agora. Finalizado: o que a regra deu (para comparar
-        // com o valor cobrado). Cancelado: não se aplica.
-        decimal? calculado = a.Status switch
-        {
-            StatusAluguel.Ativo => CalculoAluguel.ValorTotal(a.Itens, a.IniciadoEm, DateTime.UtcNow),
-            StatusAluguel.Finalizado => CalculoAluguel.ValorTotal(a.Itens, a.IniciadoEm, a.FinalizadoEm!.Value),
-            _ => null
-        };
+        // Ativo: quanto daria se finalizasse agora (ou até o pedido do cliente). Finalizado: o que
+        // a regra deu (para comparar com o valor cobrado). Cancelado: não se aplica.
+        decimal? calculado = a.Status == StatusAluguel.Cancelado
+            ? null
+            : CalculoAluguel.ValorTotal(a.Itens, a.IniciadoEm, a.FimDaCobranca(DateTime.UtcNow));
 
         var itens = a.Itens.Select(i => new AluguelItemResponse(
             i.Id, i.BarracaItemId, i.BarracaItem?.Nome ?? "", i.Quantidade,
@@ -242,7 +312,7 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
             a.ClienteNome, a.ClienteTelefone, EnumTextos.StatusAluguel[a.Status],
             a.Latitude, a.Longitude, a.PrecisaoMetros,
             a.LocalizacaoOrigem is null ? null : EnumTextos.OrigemLocalizacao[a.LocalizacaoOrigem.Value],
-            a.LocalizacaoEm, a.IniciadoEm, a.FinalizadoEm, a.ValorTotal, calculado,
+            a.LocalizacaoEm, a.IniciadoEm, a.FinalizadoEm, a.EncerramentoSolicitadoEm, a.ValorTotal, calculado,
             itens, avisos ?? []);
     }
 }

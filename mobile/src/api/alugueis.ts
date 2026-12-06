@@ -29,6 +29,8 @@ export type Aluguel = {
   localizacaoEm: string | null;
   iniciadoEm: string;
   finalizadoEm: string | null;
+  /** O cliente pediu pela página do QR para encerrar: o tempo cobrado para aqui. */
+  encerramentoSolicitadoEm: string | null;
   /** Valor cobrado (finalizado). */
   valorTotal: number | null;
   /** Ativo: quanto daria se encerrasse agora. Finalizado: o que a regra deu. */
@@ -69,4 +71,7 @@ export const alugueisApi = {
       body: JSON.stringify({ valorTotal }),
     }),
   cancelar: (id: string) => request<Aluguel>(`/api/alugueis/${id}/cancelar`, { method: 'POST' }),
+  /** O cliente avisou pessoalmente que vai ficar mais: o tempo volta a contar desde o início. */
+  desfazerPedidoEncerramento: (id: string) =>
+    request<Aluguel>(`/api/alugueis/${id}/pedido-encerramento`, { method: 'DELETE' }),
 };

@@ -38,6 +38,11 @@ public class AlugueisController(IAluguelService service) : ControllerBase
     public async Task<ActionResult<AluguelResponse>> Finalizar(Guid id, FinalizarAluguelRequest? request)
         => this.Responder(await service.FinalizarAsync(id, request ?? new FinalizarAluguelRequest(null)));
 
+    // O cliente pediu para encerrar pela página do QR, mas avisou o dono que vai ficar mais.
+    [HttpDelete("api/alugueis/{id:guid}/pedido-encerramento")]
+    public async Task<ActionResult<AluguelResponse>> DesfazerPedidoEncerramento(Guid id)
+        => this.Responder(await service.DesfazerPedidoEncerramentoAsync(id));
+
     [HttpPost("api/alugueis/{id:guid}/cancelar")]
     public async Task<ActionResult<AluguelResponse>> Cancelar(Guid id)
         => this.Responder(await service.CancelarAsync(id));

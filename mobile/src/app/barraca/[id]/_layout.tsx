@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ColorValue, StyleSheet, View } from 'react-native';
 import { Tabs, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { Aviso } from '../../../components/Aviso';
 import { Botao } from '../../../components/Botao';
 import { Cabecalho, IconeAcao } from '../../../components/Tela';
 import { BarracaContext } from '../../../features/barraca/BarracaContext';
+import { registrarCelular } from '../../../lib/notificacoes';
 import { colors, fonts, space } from '../../../theme';
 
 type Icone = keyof typeof MaterialCommunityIcons.glyphMap;
@@ -35,6 +36,12 @@ export default function BarracaLayout() {
 
   // recarrega ao voltar da edição da barraca
   useFocusEffect(carregar);
+
+  // Este celular passa a receber os pedidos de encerramento desta barraca (push).
+  const barracaId = barraca?.id;
+  useEffect(() => {
+    if (barracaId) registrarCelular(barracaId);
+  }, [barracaId]);
 
   return (
     <View style={[styles.tela, { paddingTop: insets.top }]}>

@@ -3,7 +3,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { Aluguel } from '../../api/alugueis';
 import { Toldo } from '../../components/Toldo';
 import { reais } from '../../lib/formato';
-import { duracao, horario, passouDoBloco, valorAte } from '../../lib/tempo';
+import { duracao, fimDaCobranca, horario, passouDoBloco, valorAte } from '../../lib/tempo';
 import { colors, fonts, size, space } from '../../theme';
 
 type Props = { aluguel: Aluguel; agora: number; onPress: () => void };
@@ -16,9 +16,12 @@ export const resumoItens = (a: Pick<Aluguel, 'itens'>) => a.itens.map((i) => `${
  * Toldo listrado no topo, tempo e valor correndo em números grandes.
  */
 export function FichaAluguel({ aluguel, agora, onPress }: Props) {
-  const tempo = duracao(agora - new Date(aluguel.iniciadoEm).getTime());
-  const valor = valorAte(aluguel.itens, aluguel.iniciadoEm, agora);
-  const estourou = passouDoBloco(aluguel.itens, aluguel.iniciadoEm, agora).length > 0;
+  // Se o cliente pediu para encerrar, tempo e valor ficam parados na hora do pedido.
+  const pedido = aluguel.encerramentoSolicitadoEm;
+  const fim = fimDaCobranca(aluguel, agora);
+  const tempo = duracao(fim - new Date(aluguel.iniciadoEm).getTime());
+  const valor = valorAte(aluguel.itens, aluguel.iniciadoEm, fim);
+  const estourou = !pedido && passouDoBloco(aluguel.itens, aluguel.iniciadoEm, agora).length > 0;
   const temLocal = aluguel.latitude != null;
   const nome = aluguel.clienteNome ?? 'Cliente sem nome';
 
@@ -27,10 +30,18 @@ export function FichaAluguel({ aluguel, agora, onPress }: Props) {
       onPress={onPress}
       style={({ pressed }) => [styles.ficha, pressed && { transform: [{ scale: 0.985 }] }]}
       accessibilityRole="button"
-      accessibilityLabel={`${nome}, desde ${horario(aluguel.iniciadoEm, agora)}, ${tempo}, ${reais(valor)} até agora. ${resumoItens(aluguel)}`}
+      accessibilityLabel={`${pedido ? 'Cliente pediu para encerrar. ' : ''}${nome}, desde ${horario(aluguel.iniciadoEm, agora)}, ${tempo}, ${reais(valor)}${pedido ? '' : ' até agora'}. ${resumoItens(aluguel)}`}
       accessibilityHint="Abrir para encerrar ou cancelar"
     >
       <Toldo faixa={22} altura={10} />
+      {pedido && (
+        <View style={styles.pedido}>
+          <MaterialCommunityIcons name="hand-wave" size={20} color={colors.papel} />
+          <Text style={styles.pedidoTexto} numberOfLines={1}>
+            Cliente pediu para encerrar · há {duracao(agora - new Date(pedido).getTime())}
+          </Text>
+        </View>
+      )}
       <View style={styles.corpo}>
         <View style={styles.topo}>
           <Text style={styles.nome} numberOfLines={1}>
@@ -42,12 +53,12 @@ export function FichaAluguel({ aluguel, agora, onPress }: Props) {
         <View style={styles.numeros}>
           <View>
             <Text style={styles.numero}>{tempo}</Text>
-            <Text style={styles.legenda}>na rua</Text>
+            <Text style={styles.legenda}>{pedido ? `parou às ${horario(pedido, agora)}` : 'na rua'}</Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={[styles.numero, estourou && { color: colors.sinal }]}>{reais(valor)}</Text>
             <Text style={[styles.legenda, estourou && styles.legendaAlerta]}>
-              {estourou ? 'passou do período' : 'até agora'}
+              {pedido ? 'a cobrar' : estourou ? 'passou do período' : 'até agora'}
             </Text>
           </View>
         </View>
@@ -88,6 +99,16 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.linha,
   },
+  pedido: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    backgroundColor: colors.sinal,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    marginBottom: space.xs,
+  },
+  pedidoTexto: { flex: 1, fontFamily: fonts.textoForte, fontSize: size.corpo, color: colors.papel },
   corpo: { paddingHorizontal: space.md, paddingTop: 2 },
   topo: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.sm },
   nome: { flex: 1, fontFamily: fonts.titulo, fontSize: size.destaque + 2, color: colors.tinta },

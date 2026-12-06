@@ -1,9 +1,17 @@
 using GpMarket.Api.Data;
+using GpMarket.Api.Notificacoes;
 using GpMarket.Api.Repositories;
+using GpMarket.Api.Seguranca;
 using GpMarket.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.WebHost.ConfigureKestrel(k =>
+{
+    k.AddServerHeader = false; // não anuncia o servidor
+    k.Limits.MaxRequestBodySize = 64 * 1024; // nenhuma rota precisa de corpo grande
+});
 
 builder.Services.AddDbContext<AppDbContext>(opt =>
     opt.UseNpgsql(builder.Configuration.GetConnectionString("Postgres")));
@@ -15,7 +23,20 @@ builder.Services.AddScoped<IBarracaItemRepository, BarracaItemRepository>();
 builder.Services.AddScoped<IBarracaItemService, BarracaItemService>();
 builder.Services.AddScoped<IAluguelRepository, AluguelRepository>();
 builder.Services.AddScoped<IAluguelService, AluguelService>();
+builder.Services.AddScoped<IDispositivoRepository, DispositivoRepository>();
+builder.Services.AddScoped<IDispositivoService, DispositivoService>();
 
+// Notificações push (Expo): a requisição só enfileira; o worker envia em segundo plano.
+builder.Services.AddSingleton<IFilaNotificacoes, FilaNotificacoes>();
+builder.Services.AddHttpClient<ExpoPushClient>(c =>
+{
+    c.BaseAddress = new Uri(ExpoPushClient.Endereco);
+    c.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddScoped<NotificadorPedidoEncerramento>();
+builder.Services.AddHostedService<NotificacoesWorker>();
+
+builder.Services.AddSegurancaPublica();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -25,6 +46,10 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
     p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();
+
+// Primeiro de tudo: bloqueia rotas do dono (e o Swagger) vindas de fora, põe os cabeçalhos
+// de segurança e descobre o IP real do cliente quando a requisição vem pelo túnel.
+app.UseSegurancaPublica();
 
 if (app.Environment.IsDevelopment())
 {
@@ -36,6 +61,13 @@ if (app.Environment.IsDevelopment())
 // O EF Core é usado apenas como ORM: não gera nem aplica migrations.
 
 app.UseCors();
+// Arquivos da página do cliente (wwwroot/cliente); a página em si é servida em /a/{codigo}.
+// no-cache: o celular confere a versão a cada visita (ETag) e não roda JS antigo.
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-cache"
+});
+app.UseRateLimiter();
 app.MapControllers();
 
 app.Run();

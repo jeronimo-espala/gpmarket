@@ -35,6 +35,7 @@ public record AluguelResponse(
     DateTime? LocalizacaoEm,
     DateTime IniciadoEm,
     DateTime? FinalizadoEm,
+    DateTime? EncerramentoSolicitadoEm,
     decimal? ValorTotal,
     decimal? ValorTotalCalculado,
     List<AluguelItemResponse> Itens,
@@ -72,6 +73,7 @@ public record AluguelPublicoResponse(
     string Praia,
     string Status,
     bool LocalizacaoEnviada,
+    DateTime? EncerramentoSolicitadoEm,
     List<AluguelPublicoItemResponse> Itens);
 
 public record AluguelPublicoItemResponse(
