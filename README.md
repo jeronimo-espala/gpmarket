@@ -46,17 +46,76 @@ dotnet run
 ```
 
 - A API sobe em `http://localhost:5080`. O banco precisa estar migrado (passo 1).
-- Swagger: http://localhost:5080/swagger
+- Swagger: http://localhost:5080/swagger (só pela rede local)
+
+### Login, usuários e papéis
+
+Todas as rotas do dono exigem login: `Authorization: Bearer <token>`. Papéis de usuário:
+`admin`, `dono` e `ajudante`. Quem decide o acesso a uma barraca é o vínculo: cada barraca tem um
+dono e vários ajudantes (um ajudante pode estar em várias barracas, um dono também).
+
+**Primeiro admin.** Não há cadastro aberto. Crie o admin pela linha de comando da API:
+
+```bash
+cd backend/GpMarket.Api
+dotnet run -- criar-admin <usuario>
+```
+
+O comando pede a senha duas vezes (também lê duas linhas da entrada padrão quando recebe pipe).
+Se o usuário já existe, redefine a senha e derruba as sessões dele. Depois entre em
+`/admin` para criar os donos, os ajudantes e as barracas.
+
+**Regra da senha** (`Services/Senhas.cs`): de 12 a 128 caracteres, com letra maiúscula, minúscula,
+número e caractere especial, e sem conter o login.
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| POST | `/api/auth/login` | `{ "usuario", "senha" }`. Devolve `{ "token", "usuario" }`. Limitado por IP (429) |
+| POST | `/api/auth/logout` | Encerra a sessão. Body opcional `{ "tokenPush": "..." }` também para as notificações deste celular |
+| GET  | `/api/auth/eu` | Usuário logado |
+| PUT  | `/api/auth/senha` | `{ "senhaAtual", "novaSenha" }` |
+
+A sessão vale 90 dias e é renovada a cada uso.
+
+### Página e endpoints do admin
+
+A página `/admin` (HTML + JS puro em `wwwroot/admin`) usa o mesmo login e só aceita quem é `admin`.
+Os endpoints, todos só para `admin`:
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| GET/POST | `/api/admin/usuarios` | Lista / cria usuário (`nome`, `usuario`, `papel`, `cpf`, `telefone`, `email`, `ativo`, `senha`) |
+| GET/PUT  | `/api/admin/usuarios/{id}` | Detalhe / edita (a senha não muda aqui) |
+| PUT      | `/api/admin/usuarios/{id}/senha` | `{ "novaSenha" }` |
+| GET/POST | `/api/admin/barracas` | Lista (`?busca=`) / cria barraca |
+| GET/PUT/DELETE | `/api/admin/barracas/{id}` | Detalhe / edita / exclui |
+
+O corpo de barracas separa os dados da barraca do vínculo:
+`{ "barraca": { ...mesmos campos de PUT /api/barracas/{id} }, "donoId": "...", "ajudanteIds": [] }`.
+`donoId` deve ser de um usuário `dono` e `ajudanteIds` só de usuários `ajudante`.
+
+### Permissões na barraca
+
+| Ação na barraca | Dono | Ajudante | Admin (página web) |
+|---|---|---|---|
+| Ver barraca, Na rua, Histórico, Tabela | sim | sim | n/a |
+| Alugar, encerrar, cancelar, desfazer pedido, Pix, QR | sim | sim | n/a |
+| Criar/editar/excluir itens e preços | sim | não (403) | n/a |
+| Editar barraca (dados, Pix, local) | sim | não (403) | sim |
+| Criar barraca, escolher dono e ajudantes | não | não | sim |
+| Excluir barraca | não | não | sim |
+
+Sem vínculo com a barraca, e barraca inexistente, a resposta é a mesma: `404` (um id alheio não se
+distingue de um que não existe). Ajudante numa ação só do dono recebe `403`. O app não cria nem
+exclui barraca: `POST /api/barracas` e `DELETE /api/barracas/{id}` não existem mais.
 
 ### Endpoints de Barraca
 
 | Método | Rota                    | Descrição |
 |--------|-------------------------|-----------|
-| GET    | `/api/barracas?busca=&apenasAtivas=` | Lista (busca por nome, praia ou cidade) |
+| GET    | `/api/barracas?busca=&apenasAtivas=` | Lista só as barracas do usuário (busca por nome, praia ou cidade), cada uma com `meuPapel` |
 | GET    | `/api/barracas/{id}`    | Detalhe |
-| POST   | `/api/barracas`         | Cria |
-| PUT    | `/api/barracas/{id}`    | Atualiza |
-| DELETE | `/api/barracas/{id}`    | Exclui |
+| PUT    | `/api/barracas/{id}`    | Atualiza (só dono) |
 
 A barraca pode ter uma chave Pix (`pixTipoChave`: `cpf`, `cnpj`, `email`, `telefone` ou `aleatoria`,
 e `pixChave`). As duas vão juntas ou ficam as duas vazias. O back-end valida (inclusive os
@@ -64,6 +123,8 @@ dígitos de CPF/CNPJ) e grava a chave no formato que o Pix exige: CPF/CNPJ só c
 telefone `+55DDDNUMERO`, e-mail minúsculo e chave aleatória como UUID minúsculo.
 
 ### Endpoints de Itens e Preços
+
+Leitura para dono e ajudante; criar, editar e excluir só o dono.
 
 Itens são genéricos (guarda-sol, cadeira de praia, mesa...) e controlados por quantidade.
 Cada item tem opções de preço por modalidade: `hora`, `diaria` ou `periodo` (com `duracaoHoras`).
@@ -86,7 +147,7 @@ valor) e cria o aluguel. O app mostra um QR code com o `linkCliente`; o cliente 
 câmera, abre a página web e compartilha a localização do celular. Ao finalizar, a API
 calcula o valor sugerido e o dono pode cobrar outro, negociado com o cliente.
 
-Dono da barraca (app):
+Dono ou ajudante da barraca (app):
 
 | Método | Rota | Descrição |
 |--------|------|-----------|
@@ -123,7 +184,7 @@ continua `ativo` até o dono finalizar, mas **o tempo cobrado para na hora do pe
 podem desfazer o pedido: aí o tempo volta a contar desde o início. Se o cliente for até a barraca,
 o dono simplesmente finaliza pelo app, como sempre.
 
-**Segurança da parte pública** (`Seguranca/SegurancaPublica.cs`):
+**Segurança** (`Seguranca/SegurancaPublica.cs`):
 
 - limite por IP: 60 leituras e 20 escritas por minuto (429 com `Retry-After`);
 - o código do link é validado (10 caracteres do alfabeto gerado) antes de ir ao banco;
@@ -132,10 +193,13 @@ o dono simplesmente finaliza pelo app, como sempre.
 - sem CORS nas rotas públicas: outro site não consegue chamar a API pelo navegador do cliente;
 - corpo de no máximo 1 KB nas rotas públicas (64 KB no resto);
 - erro inesperado vira um 500 genérico, sem a página de detalhes do ambiente de desenvolvimento;
-- **rotas do dono só pela rede local**: o app do dono ainda não tem login, então uma requisição
-  que chega por proxy/túnel (tem `X-Forwarded-For`, `CF-Connecting-IP` etc.) só alcança
-  `/a`, `/cliente` e `/api/publico`; o resto (inclusive o Swagger) responde 404. Configurável em
-  `Seguranca:RotasDoDonoSoNaRedeLocal`, mas **só desligue depois que existir login**.
+- **trava de rede local só no Swagger**: uma requisição que chega por proxy/túnel (tem
+  `X-Forwarded-For`, `CF-Connecting-IP` etc.) não alcança `/swagger` (404). Todas as outras rotas
+  respondem pelo túnel e são protegidas por login (rotas do dono, `/api/auth`, `/api/admin`) ou
+  são públicas de propósito (`/a`, `/cliente`, `/api/publico`). Configurável em
+  `Seguranca:RotasDoDonoSoNaRedeLocal`;
+- login limitado a 10 tentativas por minuto por IP;
+- os cabeçalhos de segurança e o 500 genérico valem para tudo, menos o Swagger.
 
 O navegador só libera a localização em página **https**. Para testar com o celular, abra um
 túnel https para a API e use o endereço dele no link:
@@ -145,8 +209,8 @@ cloudflared tunnel --url http://localhost:5080        # mostra https://<algo>.tr
 Aluguel__LinkClienteBase=https://<algo>.trycloudflare.com/a dotnet run
 ```
 
-O endereço do túnel muda a cada vez. Pelo túnel só a parte pública responde (ver acima), mas
-ainda assim feche quando terminar de testar. O app continua usando a `EXPO_PUBLIC_API_URL` de sempre.
+O endereço do túnel muda a cada vez. Pelo túnel responde tudo, menos o Swagger (as rotas do dono
+exigem login), mas ainda assim feche quando terminar de testar. O app continua usando a `EXPO_PUBLIC_API_URL` de sempre.
 
 ## 3. Mobile
 
@@ -165,11 +229,18 @@ EXPO_PUBLIC_API_URL=http://192.168.0.10:5080 npm start
 
 Antes de dar como pronto: `npm run typecheck`.
 
+### Login e push
+
+O app abre na tela de login; o token fica guardado no celular e vai em todas as chamadas. Há
+**sair** e **trocar senha**. O ajudante não vê os controles de edição (lápis da barraca, adicionar e
+editar item e preço). Um celular registrado em várias barracas recebe os pushes de todas; ao sair,
+o app remove o token de push e o celular para de receber.
+
 ### Estrutura
 
 - Navegação com **Expo Router**: cada arquivo em `src/app/` é uma tela.
-  - `index.tsx`: escolher a barraca.
-  - `barraca/editar.tsx`: cadastrar a barraca, ou editar quando recebe `?id=`.
+  - `index.tsx`: escolher a barraca (só aparecem as do usuário).
+  - `barraca/editar.tsx`: editar a barraca (só dono; o app não cadastra barraca, isso é no `/admin`).
   - `barraca/[id]/`: abas da barraca, que são **Na rua**, **Histórico** e **Tabela** (itens e preços).
   - `aluguel/novo.tsx`: escolher itens, opção de preço e quantidade; o tempo começa a contar ao criar.
   - `aluguel/[id]/qr.tsx`: QR do `linkCliente` com o brilho da tela no máximo.
