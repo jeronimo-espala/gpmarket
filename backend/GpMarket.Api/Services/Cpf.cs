@@ -3,12 +3,12 @@ namespace GpMarket.Api.Services;
 /// <summary>Validação de CPF e dos dígitos verificadores (módulo 11) compartilhados com o CNPJ.</summary>
 public static class Cpf
 {
-    /// <summary>11 dígitos se o CPF for válido (aceita ".", "-" e espaço), senão null.</summary>
+    /// <summary>11 dígitos se o CPF for válido (aceita ".", "-", "/" e espaço), senão null.</summary>
     public static string? Normalizar(string? texto)
     {
         if (string.IsNullOrWhiteSpace(texto)) return null;
         texto = texto.Trim();
-        if (!texto.All(c => char.IsAsciiDigit(c) || c is '.' or '-' or ' ')) return null;
+        if (!texto.All(c => char.IsAsciiDigit(c) || c is '.' or '-' or '/' or ' ')) return null;
         var digitos = new string(texto.Where(char.IsAsciiDigit).ToArray());
         return digitos.Length == 11 && DigitosOk(digitos, 9, [10, 9, 8, 7, 6, 5, 4, 3, 2]) ? digitos : null;
     }

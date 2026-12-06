@@ -7,6 +7,7 @@ public class CpfTests
     [Theory]
     [InlineData("529.982.247-25", "52998224725")]
     [InlineData("52998224725", "52998224725")]
+    [InlineData("529.982.247/25", "52998224725")]
     public void Normalizar_cpf_valido(string entrada, string esperado) => Assert.Equal(esperado, Cpf.Normalizar(entrada));
 
     [Theory]
