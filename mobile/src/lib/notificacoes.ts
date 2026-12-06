@@ -73,6 +73,26 @@ export async function registrarCelular(barracaId: string): Promise<void> {
   }
 }
 
+/**
+ * Token push deste celular, para o logout remover os registros dele.
+ * Nunca pede permissão e nunca lança: null se não houver token (Expo Go, web, sem permissão...).
+ */
+export async function tokenPushAtual(): Promise<string | null> {
+  if (!suportado) return null;
+  try {
+    const N = await carregar();
+    const { granted } = await N.getPermissionsAsync();
+    if (!granted) return null;
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+    if (!projectId) return null;
+    const { data } = await N.getExpoPushTokenAsync({ projectId });
+    return data;
+  } catch (e) {
+    avisar(e);
+    return null;
+  }
+}
+
 /** Tocar na notificação abre o aluguel (com o app fechado ou aberto). Usar no layout raiz. */
 export function useAbrirAluguelPelaNotificacao(): void {
   const router = useRouter();
