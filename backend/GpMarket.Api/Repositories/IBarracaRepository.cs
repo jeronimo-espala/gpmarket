@@ -4,9 +4,7 @@ namespace GpMarket.Api.Repositories;
 
 public interface IBarracaRepository
 {
-    Task<List<Barraca>> ListarAsync(string? busca, bool apenasAtivas);
+    Task<List<Barraca>> ListarAsync(Guid usuarioId, string? busca, bool apenasAtivas);
     Task<Barraca?> ObterPorIdAsync(Guid id);
-    Task AdicionarAsync(Barraca barraca);
     Task AtualizarAsync(Barraca barraca);
-    Task RemoverAsync(Barraca barraca);
 }

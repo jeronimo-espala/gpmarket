@@ -20,6 +20,7 @@ builder.Services.AddDbContext<AppDbContext>(opt =>
 
 // Repositories e Services
 builder.Services.AddScoped<IBarracaRepository, BarracaRepository>();
+builder.Services.AddScoped<IAcessoBarracaRepository, AcessoBarracaRepository>();
 builder.Services.AddScoped<IBarracaService, BarracaService>();
 builder.Services.AddScoped<IBarracaItemRepository, BarracaItemRepository>();
 builder.Services.AddScoped<IBarracaItemService, BarracaItemService>();

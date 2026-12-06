@@ -1,4 +1,5 @@
 using GpMarket.Api.Dtos;
+using GpMarket.Api.Seguranca;
 using GpMarket.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,11 +12,13 @@ public class BarracaItensController(IBarracaItemService service) : ControllerBas
     // ---------- Itens ----------
 
     // GET api/barracas/{barracaId}/itens?apenasAtivos=true
+    [AcessoBarraca(OrigemBarraca.Barraca, "barracaId")]
     [HttpGet("api/barracas/{barracaId:guid}/itens")]
     public async Task<ActionResult<List<BarracaItemResponse>>> Listar(
         Guid barracaId, [FromQuery] bool apenasAtivos = false)
         => this.Responder(await service.ListarAsync(barracaId, apenasAtivos));
 
+    [AcessoBarraca(OrigemBarraca.Item, "id")]
     [HttpGet("api/itens/{id:guid}")]
     public async Task<ActionResult<BarracaItemResponse>> Obter(Guid id)
     {
@@ -23,6 +26,7 @@ public class BarracaItensController(IBarracaItemService service) : ControllerBas
         return item is null ? NotFound() : Ok(item);
     }
 
+    [AcessoBarraca(OrigemBarraca.Barraca, "barracaId", soDono: true)]
     [HttpPost("api/barracas/{barracaId:guid}/itens")]
     public async Task<ActionResult<BarracaItemResponse>> Criar(Guid barracaId, BarracaItemRequest request)
     {
@@ -31,10 +35,12 @@ public class BarracaItensController(IBarracaItemService service) : ControllerBas
         return CreatedAtAction(nameof(Obter), new { id = resultado.Valor!.Id }, resultado.Valor);
     }
 
+    [AcessoBarraca(OrigemBarraca.Item, "id", soDono: true)]
     [HttpPut("api/itens/{id:guid}")]
     public async Task<ActionResult<BarracaItemResponse>> Atualizar(Guid id, BarracaItemRequest request)
         => this.Responder(await service.AtualizarAsync(id, request));
 
+    [AcessoBarraca(OrigemBarraca.Item, "id", soDono: true)]
     [HttpDelete("api/itens/{id:guid}")]
     public async Task<IActionResult> Excluir(Guid id)
     {
@@ -44,6 +50,7 @@ public class BarracaItensController(IBarracaItemService service) : ControllerBas
 
     // ---------- Preços ----------
 
+    [AcessoBarraca(OrigemBarraca.Item, "itemId", soDono: true)]
     [HttpPost("api/itens/{itemId:guid}/precos")]
     public async Task<ActionResult<BarracaPrecoResponse>> CriarPreco(Guid itemId, BarracaPrecoRequest request)
     {
@@ -53,10 +60,12 @@ public class BarracaItensController(IBarracaItemService service) : ControllerBas
         return CreatedAtAction(nameof(Obter), new { id = itemId }, resultado.Valor);
     }
 
+    [AcessoBarraca(OrigemBarraca.Preco, "id", soDono: true)]
     [HttpPut("api/precos/{id:guid}")]
     public async Task<ActionResult<BarracaPrecoResponse>> AtualizarPreco(Guid id, BarracaPrecoRequest request)
         => this.Responder(await service.AtualizarPrecoAsync(id, request));
 
+    [AcessoBarraca(OrigemBarraca.Preco, "id", soDono: true)]
     [HttpDelete("api/precos/{id:guid}")]
     public async Task<IActionResult> ExcluirPreco(Guid id)
     {

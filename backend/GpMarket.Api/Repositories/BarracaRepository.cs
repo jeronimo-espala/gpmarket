@@ -6,9 +6,10 @@ namespace GpMarket.Api.Repositories;
 
 public class BarracaRepository(AppDbContext db) : IBarracaRepository
 {
-    public async Task<List<Barraca>> ListarAsync(string? busca, bool apenasAtivas)
+    public async Task<List<Barraca>> ListarAsync(Guid usuarioId, string? busca, bool apenasAtivas)
     {
-        var query = db.Barracas.AsNoTracking();
+        var query = db.Barracas.AsNoTracking()
+            .Where(b => b.DonoId == usuarioId || b.Ajudantes.Any(a => a.UsuarioId == usuarioId));
 
         if (apenasAtivas)
             query = query.Where(b => b.Ativa);
@@ -28,21 +29,9 @@ public class BarracaRepository(AppDbContext db) : IBarracaRepository
     public Task<Barraca?> ObterPorIdAsync(Guid id) =>
         db.Barracas.FirstOrDefaultAsync(b => b.Id == id);
 
-    public async Task AdicionarAsync(Barraca barraca)
-    {
-        db.Barracas.Add(barraca);
-        await db.SaveChangesAsync();
-    }
-
     public async Task AtualizarAsync(Barraca barraca)
     {
         db.Barracas.Update(barraca);
-        await db.SaveChangesAsync();
-    }
-
-    public async Task RemoverAsync(Barraca barraca)
-    {
-        db.Barracas.Remove(barraca);
         await db.SaveChangesAsync();
     }
 }

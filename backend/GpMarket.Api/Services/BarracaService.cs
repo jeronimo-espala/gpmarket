@@ -2,50 +2,35 @@ using GpMarket.Api.Data;
 using GpMarket.Api.Dtos;
 using GpMarket.Api.Models;
 using GpMarket.Api.Repositories;
+using GpMarket.Api.Seguranca;
 
 namespace GpMarket.Api.Services;
 
 public class BarracaService(IBarracaRepository repository) : IBarracaService
 {
-    public async Task<List<BarracaResponse>> ListarAsync(string? busca, bool apenasAtivas)
+    public async Task<List<BarracaResponse>> ListarAsync(Guid usuarioId, string? busca, bool apenasAtivas)
     {
-        var barracas = await repository.ListarAsync(busca, apenasAtivas);
-        return barracas.Select(ToResponse).ToList();
+        var barracas = await repository.ListarAsync(usuarioId, busca, apenasAtivas);
+        return barracas
+            .Select(b => ToResponse(b, b.DonoId == usuarioId ? PapelNaBarraca.Dono : PapelNaBarraca.Ajudante))
+            .ToList();
     }
 
-    public async Task<BarracaResponse?> ObterAsync(Guid id)
+    public async Task<BarracaResponse?> ObterAsync(Guid id, PapelNaBarraca papel)
     {
         var barraca = await repository.ObterPorIdAsync(id);
-        return barraca is null ? null : ToResponse(barraca);
+        return barraca is null ? null : ToResponse(barraca, papel);
     }
 
-    public async Task<BarracaResponse> CriarAsync(BarracaRequest request)
-    {
-        var agora = DateTime.UtcNow;
-        var barraca = new Barraca { Id = Guid.NewGuid(), CriadoEm = agora };
-        Aplicar(barraca, request, agora);
-
-        await repository.AdicionarAsync(barraca);
-        return ToResponse(barraca);
-    }
-
-    public async Task<BarracaResponse?> AtualizarAsync(Guid id, BarracaRequest request)
+    // Nunca mexe em DonoId: trocar o dono é coisa do admin.
+    public async Task<BarracaResponse?> AtualizarAsync(Guid id, BarracaRequest request, PapelNaBarraca papel)
     {
         var barraca = await repository.ObterPorIdAsync(id);
         if (barraca is null) return null;
 
         Aplicar(barraca, request, DateTime.UtcNow);
         await repository.AtualizarAsync(barraca);
-        return ToResponse(barraca);
-    }
-
-    public async Task<bool> ExcluirAsync(Guid id)
-    {
-        var barraca = await repository.ObterPorIdAsync(id);
-        if (barraca is null) return false;
-
-        await repository.RemoverAsync(barraca);
-        return true;
+        return ToResponse(barraca, papel);
     }
 
     // Regras de negócio / normalização dos dados
@@ -64,9 +49,10 @@ public class BarracaService(IBarracaRepository repository) : IBarracaService
         b.AtualizadoEm = agora;
     }
 
-    private static BarracaResponse ToResponse(Barraca b) => new(
+    private static BarracaResponse ToResponse(Barraca b, PapelNaBarraca papel) => new(
         b.Id, b.Nome, b.Descricao, b.Telefone, b.Praia, b.Cidade, b.Estado,
         b.Latitude, b.Longitude,
         b.PixTipoChave is { } tipo ? EnumTextos.TipoChavePix[tipo] : null, b.PixChave,
-        b.Ativa, b.CriadoEm, b.AtualizadoEm);
+        b.Ativa, b.CriadoEm, b.AtualizadoEm,
+        papel == PapelNaBarraca.Dono ? "dono" : "ajudante");
 }
