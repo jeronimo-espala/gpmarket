@@ -12,12 +12,12 @@ import { useSessao } from '../features/sessao/SessaoContext';
 import { Toldo } from '../components/Toldo';
 import { colors, fonts, size, space, toque } from '../theme';
 
-// A barraca única abre sozinha só na primeira vez da sessão do app; voltar à lista não reabre.
-let abriuUnica = false;
+// A barraca única abre sozinha só na primeira vez de cada usuário no app; voltar à lista não reabre.
+let abriuUnicaPara: string | null = null;
 
 export default function EscolherBarraca() {
   const router = useRouter();
-  const { sair } = useSessao();
+  const { usuario, sair } = useSessao();
   const insets = useSafeAreaInsets();
   const [barracas, setBarracas] = useState<Barraca[] | null>(null);
   const [busca, setBusca] = useState('');
@@ -30,8 +30,8 @@ export default function EscolherBarraca() {
     try {
       const lista = await barracasApi.listar();
       setBarracas(lista);
-      if (lista.length === 1 && !abriuUnica) {
-        abriuUnica = true;
+      if (lista.length === 1 && usuario && abriuUnicaPara !== usuario.id) {
+        abriuUnicaPara = usuario.id;
         router.push({ pathname: '/barraca/[id]', params: { id: lista[0].id } });
       }
     } catch (e) {
@@ -39,7 +39,7 @@ export default function EscolherBarraca() {
     } finally {
       setCarregando(false);
     }
-  }, [router]);
+  }, [router, usuario]);
 
   // recarrega sempre que a tela volta ao foco
   useFocusEffect(
