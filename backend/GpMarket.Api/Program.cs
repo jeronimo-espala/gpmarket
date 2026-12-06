@@ -1,8 +1,10 @@
+using GpMarket.Api.Comandos;
 using GpMarket.Api.Data;
 using GpMarket.Api.Notificacoes;
 using GpMarket.Api.Repositories;
 using GpMarket.Api.Seguranca;
 using GpMarket.Api.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -39,6 +41,12 @@ builder.Services.AddHttpClient<ExpoPushClient>(c =>
 builder.Services.AddScoped<NotificadorPedidoEncerramento>();
 builder.Services.AddHostedService<NotificacoesWorker>();
 
+builder.Services.AddAuthentication(SessaoAuthenticationHandler.Esquema)
+    .AddScheme<AuthenticationSchemeOptions, SessaoAuthenticationHandler>(SessaoAuthenticationHandler.Esquema, null);
+// Rota nova nasce protegida; as públicas levam [AllowAnonymous].
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
 builder.Services.AddSegurancaPublica();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -49,6 +57,10 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
     p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();
+
+// Comando de manutenção: não sobe o servidor.
+if (args.Length > 0 && args[0] == "criar-admin")
+    return await CriarAdmin.ExecutarAsync(app.Services, args);
 
 // Primeiro de tudo: bloqueia rotas do dono (e o Swagger) vindas de fora, põe os cabeçalhos
 // de segurança e descobre o IP real do cliente quando a requisição vem pelo túnel.
@@ -70,7 +82,10 @@ app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-cache"
 });
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
 
 app.Run();
+return 0;

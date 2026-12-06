@@ -6,26 +6,28 @@ namespace GpMarket.Api.Seguranca;
 
 /// <summary>
 /// Proteções da parte da API que fica aberta na internet: a página do QR (/a/{codigo}),
-/// os arquivos dela (/cliente) e as rotas que ela chama (/api/publico).
+/// os arquivos dela (/cliente), as rotas que ela chama (/api/publico) e a página do admin (/admin).
 ///
 /// - Limite de requisições por IP: segura chute de códigos, robôs e spam de pedidos.
 /// - Cabeçalhos de segurança: CSP estrita (a página só roda scripts e estilos dela mesma),
 ///   sem iframe, sem referer (o código do aluguel está no endereço), sem cache.
-/// - Rotas do dono só pela rede local: o app do dono ainda não tem login, então qualquer
-///   requisição que chegue por um proxy/túnel (cloudflared etc.) só alcança as rotas públicas.
+/// - Swagger só pela rede local: requisição que chegue por um proxy/túnel (cloudflared etc.)
+///   não alcança /swagger. As demais rotas passam pelo túnel e se protegem com login.
 /// - Erro inesperado numa rota pública vira um 500 genérico, sem detalhes internos.
 /// </summary>
 public static class SegurancaPublica
 {
     public const string PoliticaLeitura = "publico-leitura";
     public const string PoliticaEscrita = "publico-escrita";
+    public const string PoliticaLogin = "login";
 
     // Por IP e por minuto. Folgado porque, na praia, muitos celulares saem pelo mesmo IP da
     // operadora (CGNAT): a página faz ~2 leituras por minuto e o cliente escreve poucas vezes.
     private const int LeiturasPorMinuto = 60;
     private const int EscritasPorMinuto = 20;
+    private const int LoginsPorMinuto = 10;
 
-    private static readonly string[] PrefixosPublicos = ["/a", "/api/publico", "/cliente"];
+    private static readonly string[] PrefixosPublicos = ["/a", "/api/publico", "/cliente", "/admin"];
 
     // Cabeçalhos que um proxy/túnel acrescenta. O app do dono fala direto com a API na rede local.
     private static readonly string[] CabecalhosDeProxy = ["X-Forwarded-For", "Forwarded", "CF-Connecting-IP", "X-Real-IP"];
@@ -36,6 +38,10 @@ public static class SegurancaPublica
         "require-trusted-types-for 'script'";
 
     private const string CspApi = "default-src 'none'; frame-ancestors 'none'";
+
+    /// <summary>Só o Swagger é barrado quando a requisição vem por proxy/túnel.</summary>
+    public static bool BloqueiaVindoDeFora(PathString caminho) =>
+        caminho.StartsWithSegments("/swagger", StringComparison.OrdinalIgnoreCase);
 
     public static bool EhRotaPublica(PathString caminho) =>
         PrefixosPublicos.Any(p => caminho.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase));
@@ -54,6 +60,7 @@ public static class SegurancaPublica
         {
             o.AddPolicy(PoliticaLeitura, ctx => PorIp(ctx, LeiturasPorMinuto));
             o.AddPolicy(PoliticaEscrita, ctx => PorIp(ctx, EscritasPorMinuto));
+            o.AddPolicy(PoliticaLogin, ctx => PorIp(ctx, LoginsPorMinuto));
             o.OnRejected = async (ctx, ct) =>
             {
                 var http = ctx.HttpContext;
@@ -94,9 +101,9 @@ public static class SegurancaPublica
         {
             var publica = EhRotaPublica(ctx.Request.Path);
 
-            if (!publica && soRedeLocalParaDono && CabecalhosDeProxy.Any(ctx.Request.Headers.ContainsKey))
+            if (BloqueiaVindoDeFora(ctx.Request.Path) && soRedeLocalParaDono && CabecalhosDeProxy.Any(ctx.Request.Headers.ContainsKey))
             {
-                // 404, e não 403: de fora, as rotas do dono simplesmente não existem.
+                // 404, e não 403: de fora, o Swagger simplesmente não existe.
                 ctx.Response.StatusCode = StatusCodes.Status404NotFound;
                 return;
             }
@@ -110,7 +117,7 @@ public static class SegurancaPublica
                 h["Cross-Origin-Opener-Policy"] = "same-origin";
                 if (publica)
                 {
-                    var pagina = ctx.Request.Path.StartsWithSegments("/a") || ctx.Request.Path.StartsWithSegments("/cliente");
+                    var pagina = ctx.Request.Path.StartsWithSegments("/a") || ctx.Request.Path.StartsWithSegments("/cliente") || ctx.Request.Path.StartsWithSegments("/admin");
                     h.ContentSecurityPolicy = pagina ? CspPagina : CspApi;
                     h["Permissions-Policy"] = "geolocation=(self), camera=(), microphone=(), payment=(), usb=()";
                     if (ctx.Request.IsHttps) h.StrictTransportSecurity = "max-age=31536000";

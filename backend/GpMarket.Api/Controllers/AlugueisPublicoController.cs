@@ -1,6 +1,7 @@
 using GpMarket.Api.Dtos;
 using GpMarket.Api.Seguranca;
 using GpMarket.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -13,6 +14,7 @@ namespace GpMarket.Api.Controllers;
 /// Proteções (ver Seguranca/SegurancaPublica.cs): limite de requisições por IP, corpo pequeno,
 /// só a própria página pode chamar (sem CORS) e nada fica em cache.
 /// </summary>
+[AllowAnonymous]
 [ApiController]
 [Route("api/publico/alugueis/{codigoAcesso}")]
 [DisableCors]

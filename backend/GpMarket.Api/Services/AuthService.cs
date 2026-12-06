@@ -58,6 +58,14 @@ public class AuthService(IUsuarioRepository repo, TimeProvider relogio) : IAuthS
         return usuario;
     }
 
+    public async Task<Resultado<UsuarioLogadoResponse>> ObterLogadoAsync(Guid usuarioId)
+    {
+        var usuario = await repo.ObterPorIdAsync(usuarioId);
+        return usuario is { Ativo: true }
+            ? Resultado<UsuarioLogadoResponse>.Ok(ParaResposta(usuario))
+            : Resultado<UsuarioLogadoResponse>.Erro(TipoFalha.NaoAutorizado, "Sessão inválida.");
+    }
+
     public Task SairAsync(string token) => repo.RemoverSessaoAsync(Senhas.HashToken(token));
 
     public async Task<Resultado<bool>> TrocarSenhaAsync(Guid usuarioId, string tokenAtual, TrocarSenhaRequest r)
