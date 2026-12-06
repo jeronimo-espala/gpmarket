@@ -1,0 +1,49 @@
+using GpMarket.Api.Dtos;
+using GpMarket.Api.Services;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GpMarket.Api.Controllers;
+
+/// <summary>Rotas usadas pelo dono da barraca no app.</summary>
+[ApiController]
+public class AlugueisController(IAluguelService service) : ControllerBase
+{
+    // GET api/barracas/{barracaId}/disponibilidade
+    [HttpGet("api/barracas/{barracaId:guid}/disponibilidade")]
+    public async Task<ActionResult<List<DisponibilidadeItemResponse>>> Disponibilidade(Guid barracaId)
+        => this.Responder(await service.DisponibilidadeAsync(barracaId));
+
+    // GET api/barracas/{barracaId}/alugueis?status=ativo
+    [HttpGet("api/barracas/{barracaId:guid}/alugueis")]
+    public async Task<ActionResult<List<AluguelResponse>>> Listar(Guid barracaId, [FromQuery] string? status)
+        => this.Responder(await service.ListarAsync(barracaId, status));
+
+    [HttpPost("api/barracas/{barracaId:guid}/alugueis")]
+    public async Task<ActionResult<AluguelResponse>> Criar(Guid barracaId, CriarAluguelRequest request)
+    {
+        var resultado = await service.CriarAsync(barracaId, request);
+        if (!resultado.Sucesso) return this.Responder(resultado);
+        return CreatedAtAction(nameof(Obter), new { id = resultado.Valor!.Id }, resultado.Valor);
+    }
+
+    [HttpGet("api/alugueis/{id:guid}")]
+    public async Task<ActionResult<AluguelResponse>> Obter(Guid id)
+    {
+        var aluguel = await service.ObterAsync(id);
+        return aluguel is null ? NotFound() : Ok(aluguel);
+    }
+
+    // Body opcional: { "valorTotal": 70.00 } quando o valor foi negociado com o cliente.
+    [HttpPost("api/alugueis/{id:guid}/finalizar")]
+    public async Task<ActionResult<AluguelResponse>> Finalizar(Guid id, FinalizarAluguelRequest? request)
+        => this.Responder(await service.FinalizarAsync(id, request ?? new FinalizarAluguelRequest(null)));
+
+    // O cliente pediu para encerrar pela página do QR, mas avisou o dono que vai ficar mais.
+    [HttpDelete("api/alugueis/{id:guid}/pedido-encerramento")]
+    public async Task<ActionResult<AluguelResponse>> DesfazerPedidoEncerramento(Guid id)
+        => this.Responder(await service.DesfazerPedidoEncerramentoAsync(id));
+
+    [HttpPost("api/alugueis/{id:guid}/cancelar")]
+    public async Task<ActionResult<AluguelResponse>> Cancelar(Guid id)
+        => this.Responder(await service.CancelarAsync(id));
+}

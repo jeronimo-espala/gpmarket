@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using GpMarket.Api.Services;
 
 namespace GpMarket.Api.Dtos;
 
@@ -12,6 +13,8 @@ public record BarracaResponse(
     string Estado,
     double? Latitude,
     double? Longitude,
+    string? PixTipoChave,
+    string? PixChave,
     bool Ativa,
     DateTime CriadoEm,
     DateTime AtualizadoEm);
@@ -25,4 +28,13 @@ public record BarracaRequest(
     [Required, StringLength(2, MinimumLength = 2)] string Estado,
     [Range(-90, 90)] double? Latitude,
     [Range(-180, 180)] double? Longitude,
-    bool Ativa = true);
+    string? PixTipoChave,
+    [StringLength(100)] string? PixChave,
+    bool Ativa = true) : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext context)
+    {
+        var erro = ChavePix.Validar(PixTipoChave, PixChave);
+        if (erro is not null) yield return new ValidationResult(erro, [nameof(PixChave)]);
+    }
+}

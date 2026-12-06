@@ -39,3 +39,9 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Chave de conta de serviço do Firebase (FCM V1): vai só para a EAS, nunca para o git
+*firebase-adminsdk*.json
+service-account*.json
+# Configuração do Firebase do app: vai para a EAS como variável do tipo arquivo (GOOGLE_SERVICES_JSON)
+google-services.json

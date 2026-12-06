@@ -1,4 +1,5 @@
-import { API_URL } from '../config';
+import { request } from './http';
+import type { TipoChavePix } from '../lib/pix';
 
 export type Barraca = {
   id: string;
@@ -10,36 +11,15 @@ export type Barraca = {
   estado: string;
   latitude: number | null;
   longitude: number | null;
+  /** Chave Pix para cobrar com QR/copia e cola. Vem no formato do Pix (ex.: +5521999998888). */
+  pixTipoChave: TipoChavePix | null;
+  pixChave: string | null;
   ativa: boolean;
   criadoEm: string;
   atualizadoEm: string;
 };
 
 export type BarracaInput = Omit<Barraca, 'id' | 'criadoEm' | 'atualizadoEm'>;
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
-  });
-
-  if (!res.ok) {
-    let message = `Erro ${res.status}`;
-    try {
-      const body = await res.json();
-      if (body?.errors) {
-        message = Object.values(body.errors as Record<string, string[]>).flat().join('\n');
-      } else if (body?.title) {
-        message = body.title;
-      }
-    } catch {
-      // corpo vazio ou não-JSON
-    }
-    throw new Error(message);
-  }
-
-  return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
-}
 
 export const barracasApi = {
   listar: (busca?: string) =>

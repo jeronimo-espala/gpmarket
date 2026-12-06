@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0E2A47">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Seu aluguel na praia</title>
+  <!-- CSS e JS em arquivos separados: a CSP da página não deixa rodar nada inline. -->
+  <link rel="stylesheet" href="/cliente/pagina.css">
+  <script src="/cliente/pagina.js" defer></script>
+</head>
+<body>
+  <div class="toldo" aria-hidden="true">
+    <svg id="toldo" preserveAspectRatio="none"></svg>
+  </div>
+
+  <header id="cabecalho" hidden>
+    <h1 class="barraca" id="barraca"></h1>
+    <p class="praia" id="praia"></p>
+  </header>
+
+  <main>
+    <p id="carregando" aria-live="polite">Carregando seu aluguel...</p>
+
+    <section id="aluguel" hidden>
+      <div id="pedido-feito" class="pedido-feito" role="status" tabindex="-1" hidden>
+        <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.6-4-4 1.4-1.4 2.6 2.6 5.4-5.4 1.4 1.4-6.8 6.8Z"/></svg>
+        <div>
+          <strong>Pedido para encerrar enviado</strong>
+          <p id="pedido-hora"></p>
+          <p>Se preferir, leve os itens até a barraca e acerte por lá.</p>
+        </div>
+      </div>
+
+      <h2>Seu aluguel</h2>
+      <ul class="itens" id="itens"></ul>
+
+      <div id="pedir">
+        <p class="pedido">Envie sua localização para a barraca achar você na areia quando for buscar ou trazer algo.</p>
+        <div id="erro" class="aviso" role="alert" hidden></div>
+        <button id="enviar" type="button">Enviar minha localização</button>
+      </div>
+
+      <div id="enviado" hidden>
+        <div class="ok" role="status">
+          <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a8 8 0 0 0-8 8c0 5.4 7 11.5 7.3 11.8a1 1 0 0 0 1.4 0C13 21.5 20 15.4 20 10a8 8 0 0 0-8-8Zm-1.2 11.6-3-3 1.4-1.4 1.6 1.6 4-4 1.4 1.4-5.4 5.4Z"/></svg>
+          <div>
+            <strong>Localização enviada</strong>
+            <p>A barraca já sabe onde você está. Pode curtir a praia.</p>
+          </div>
+        </div>
+        <button id="reenviar" class="secundario" type="button">Mudei de lugar: enviar de novo</button>
+      </div>
+
+      <div class="encerrar-bloco">
+        <div id="erro-encerrar" class="aviso" role="alert" hidden></div>
+
+        <div id="encerrar-inicio">
+          <p>Terminou? Avise a barraca para vir buscar os itens e cobrar.</p>
+          <button id="encerrar" class="secundario" type="button">Quero encerrar o aluguel</button>
+        </div>
+
+        <div id="encerrar-confirmar" class="confirmar" hidden>
+          <p>A barraca vai ser avisada para vir cobrar. O tempo do aluguel para de contar agora.</p>
+          <button id="confirmar" type="button">Sim, encerrar agora</button>
+          <button id="voltar" class="secundario" type="button">Voltar</button>
+        </div>
+
+        <div id="continuar-area" hidden>
+          <p>Mudou de ideia? O aluguel segue normal e o tempo volta a contar desde o início.</p>
+          <button id="continuar" class="secundario" type="button">Quero continuar com o aluguel</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="encerrado" class="fim" hidden>
+      <h1 id="encerrado-titulo">Aluguel encerrado</h1>
+      <p id="encerrado-texto">Este aluguel já foi encerrado pela barraca. Obrigado e volte sempre!</p>
+    </section>
+
+    <p class="rodape">GpMarket</p>
+  </main>
+</body>
+</html>
