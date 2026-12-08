@@ -9,6 +9,7 @@ import { Aviso } from '../../../components/Aviso';
 import { Botao } from '../../../components/Botao';
 import { IconeAcao, Tela } from '../../../components/Tela';
 import { FinalizarFolha } from '../../../features/aluguel/FinalizarFolha';
+import { MapaAteCliente } from '../../../features/aluguel/MapaAteCliente';
 import { MapaPonto } from '../../../features/barraca/MapaPonto';
 import { nomeModalidade, reais } from '../../../lib/formato';
 import { duracao, fimDaCobranca, horario, passouDoBloco, useAgora, valorAte } from '../../../lib/tempo';
@@ -234,9 +235,13 @@ export default function DetalheAluguel() {
         <Text style={styles.secao}>Onde está</Text>
         {temLocal ? (
           <>
-            <View style={styles.mapa}>
-              <MapaPonto ponto={{ latitude: aluguel.latitude!, longitude: aluguel.longitude! }} />
-            </View>
+            {ativo ? (
+              <MapaAteCliente cliente={{ latitude: aluguel.latitude!, longitude: aluguel.longitude! }} estiloMapa={styles.mapa} />
+            ) : (
+              <View style={styles.mapa}>
+                <MapaPonto ponto={{ latitude: aluguel.latitude!, longitude: aluguel.longitude! }} />
+              </View>
+            )}
             <Text style={styles.nota}>
               Enviada pelo cliente às {horario(aluguel.localizacaoEm!, agora)}
               {aluguel.precisaoMetros != null ? `, precisão de cerca de ${Math.round(aluguel.precisaoMetros)} m` : ''}.
