@@ -1,0 +1,49 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { centroEntre, distanciaMetros, mudouRumo, rumoValido, textoDistancia, zoomParaEnquadrar } from './geo.ts';
+
+const praia = { latitude: -23.9935, longitude: -46.2565 };
+
+test('distanciaMetros: mesmo ponto é zero', () => assert.equal(distanciaMetros(praia, praia), 0));
+
+test('distanciaMetros: 0,001° de latitude ≈ 111 m', () => {
+  const d = distanciaMetros(praia, { ...praia, latitude: praia.latitude + 0.001 });
+  assert.ok(Math.abs(d - 111.2) < 0.5, String(d));
+});
+
+test('textoDistancia', () => {
+  assert.equal(textoDistancia(0), 'Cliente bem perto');
+  assert.equal(textoDistancia(14.9), 'Cliente bem perto');
+  assert.equal(textoDistancia(15), 'Cliente a 15 m');
+  assert.equal(textoDistancia(87), 'Cliente a 85 m');
+  assert.equal(textoDistancia(88), 'Cliente a 90 m');
+  assert.equal(textoDistancia(999), 'Cliente a 1,0 km'); // 999 arredonda para 1000 m: passa para km
+  assert.equal(textoDistancia(1234), 'Cliente a 1,2 km');
+});
+
+test('centroEntre', () =>
+  assert.deepEqual(centroEntre({ latitude: -24, longitude: -46 }, { latitude: -23, longitude: -45 }), {
+    latitude: -23.5,
+    longitude: -45.5,
+  }));
+
+test('zoomParaEnquadrar', () => {
+  assert.ok(Math.abs(zoomParaEnquadrar(100, -23, 200) - 17.55) < 0.01);
+  assert.equal(zoomParaEnquadrar(5, -23, 200), 19);
+  assert.equal(zoomParaEnquadrar(0, -23, 200), 19);
+  assert.equal(zoomParaEnquadrar(20000, -23, 200), 14);
+});
+
+test('rumoValido', () => {
+  assert.equal(rumoValido(90, 85), 90);
+  assert.equal(rumoValido(-1, 85), 85); // sem norte verdadeiro: usa o magnético
+  assert.equal(rumoValido(-1, -1), null); // sem bússola
+});
+
+test('mudouRumo', () => {
+  assert.equal(mudouRumo(null, 10), true);
+  assert.equal(mudouRumo(10, 14), false);
+  assert.equal(mudouRumo(10, 15), true);
+  assert.equal(mudouRumo(359, 2), false); // cruza o norte: 3°
+  assert.equal(mudouRumo(358, 5), true); // cruza o norte: 7°
+});
