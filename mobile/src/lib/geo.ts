@@ -35,6 +35,16 @@ export function zoomParaEnquadrar(metros: number, latitude: number, alturaDp: nu
   return Math.min(19, Math.max(2, zoom)); // 19: mais perto não ajuda; 2: o mínimo do Google Maps
 }
 
+/**
+ * O mapa da Apple (iPhone) ignora o zoom e usa a altitude da câmera, em metros.
+ * Converte o zoom do Google na altitude que mostra a mesma área na altura do mapa,
+ * com o campo de visão vertical de ~30° da câmera da Apple.
+ */
+export function altitudeParaZoom(zoom: number, latitude: number, alturaDp: number): number {
+  const areaMetros = ((156543.03392 * Math.cos(rad(latitude))) / 2 ** zoom) * alturaDp;
+  return areaMetros / (2 * Math.tan(rad(15)));
+}
+
 /** Rumo da bússola em graus; o expo-location devolve -1 quando não sabe. */
 export function rumoValido(trueHeading: number, magHeading: number): number | null {
   if (trueHeading >= 0) return trueHeading;

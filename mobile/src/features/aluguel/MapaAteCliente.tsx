@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
-import { centroEntre, distanciaMetros, Ponto, textoDistancia, zoomParaEnquadrar } from '../../lib/geo';
+import { altitudeParaZoom, centroEntre, distanciaMetros, Ponto, textoDistancia, zoomParaEnquadrar } from '../../lib/geo';
 import { colors, fonts, size, space } from '../../theme';
 import { MapaPonto } from '../barraca/MapaPonto';
 import { usePosicaoERumo } from './usePosicaoERumo';
@@ -70,11 +70,13 @@ export function MapaAteCliente({ cliente, estiloMapa }: Props) {
 }
 
 function cameraPara(posicao: Ponto, cliente: Ponto, rumo: number | null) {
+  const zoom = zoomParaEnquadrar(distanciaMetros(posicao, cliente), cliente.latitude, ALTURA_MAPA);
   return {
     center: centroEntre(posicao, cliente),
     heading: rumo ?? 0, // sem bússola: norte para cima
     pitch: 0,
-    zoom: zoomParaEnquadrar(distanciaMetros(posicao, cliente), cliente.latitude, ALTURA_MAPA),
+    zoom, // Google Maps (Android)
+    altitude: altitudeParaZoom(zoom, cliente.latitude, ALTURA_MAPA), // mapa da Apple (iPhone)
   };
 }
 

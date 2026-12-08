@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { centroEntre, distanciaMetros, mudouRumo, rumoValido, textoDistancia, zoomParaEnquadrar } from './geo.ts';
+import { altitudeParaZoom, centroEntre, distanciaMetros, mudouRumo, rumoValido, textoDistancia, zoomParaEnquadrar } from './geo.ts';
 
 const praia = { latitude: -23.9935, longitude: -46.2565 };
 
@@ -35,6 +35,15 @@ test('zoomParaEnquadrar', () => {
   // longe (amigo em outro bairro/cidade): afasta o quanto for preciso para caber os dois pinos
   assert.ok(Math.abs(zoomParaEnquadrar(20000, -23, 200) - 9.49) < 0.01);
   assert.equal(zoomParaEnquadrar(20_000_000, -23, 200), 2); // limite do Google Maps
+});
+
+test('altitudeParaZoom: o mapa da Apple mostra a mesma área que o zoom do Google', () => {
+  // zoom que mostra 200 m na altura de 200 dp (cliente a 100 m, margem 2×)
+  const zoom = zoomParaEnquadrar(100, -23, 200);
+  // câmera da Apple: campo de visão vertical de ~30°, então altitude = área / (2·tan 15°) ≈ 1,87 × 200 m
+  assert.ok(Math.abs(altitudeParaZoom(zoom, -23, 200) - 373.2) < 0.5);
+  // cliente a 11,8 km (o teste com o amigo): uns 44 km de altitude
+  assert.ok(Math.abs(altitudeParaZoom(zoomParaEnquadrar(11800, -23, 200), -23, 200) - 44037) < 50);
 });
 
 test('rumoValido', () => {
