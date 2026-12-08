@@ -30,7 +30,7 @@ export function centroEntre(a: Ponto, b: Ponto): Ponto {
  * Usa a altura (a menor dimensão) porque o mapa gira e a linha pode ficar em qualquer direção.
  */
 export function zoomParaEnquadrar(metros: number, latitude: number, alturaDp: number): number {
-  const metrosPorDp = (metros * 1.5) / alturaDp; // 1,5×: folga para os pinos não encostarem na borda
+  const metrosPorDp = (metros * 2) / alturaDp; // 2×: cada ponto a 1/4 da borda, sobra lugar para a cabeça do pino
   const zoom = Math.log2((156543.03392 * Math.cos(rad(latitude))) / metrosPorDp);
   return Math.min(19, Math.max(14, zoom));
 }

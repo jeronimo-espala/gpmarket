@@ -1,86 +1,43 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import * as Location from 'expo-location';
-import { mudouRumo, Ponto, rumoValido } from '../../lib/geo';
+import { acompanharPosicao, ApiLocalizacao, EstadoPosicao } from './acompanharPosicao';
 
-export type EstadoPosicao =
-  | { tipo: 'buscando' }
-  | { tipo: 'indisponivel' } // sem permissão, GPS desligado ou erro
-  | { tipo: 'ok'; posicao: Ponto; rumo: number | null };
+export type { EstadoPosicao };
 
 const INDISPONIVEL: EstadoPosicao = { tipo: 'indisponivel' };
+const CONFERIR_SERVICOS_MS = 5000;
+
+const apiExpo: ApiLocalizacao = {
+  permissao: () => Location.getForegroundPermissionsAsync(),
+  pedirPermissao: () => Location.requestForegroundPermissionsAsync(),
+  servicosLigados: () => Location.hasServicesEnabledAsync(),
+  observarPosicao: (cb) =>
+    Location.watchPositionAsync(
+      // Sem o diálogo "ativar localização": ele pausa o app e, recusado, voltaria a cada abertura.
+      { accuracy: Location.Accuracy.High, distanceInterval: 3, timeInterval: 2000, mayShowUserSettingsDialog: false },
+      (l) => cb({ latitude: l.coords.latitude, longitude: l.coords.longitude }),
+    ),
+  observarRumo: (cb) => Location.watchHeadingAsync(cb),
+};
 
 /**
- * Posição e bússola deste celular, para o mapa até o cliente.
- * Fica ligado só com a tela em foco e o app na frente (bateria). A posição não sai do celular.
+ * Posição e bússola deste celular, para o mapa até o cliente. A posição não sai do celular.
+ * Liga só com a tela em foco; com o app no fundo o próprio expo-location pausa GPS e bússola.
  */
 export function usePosicaoERumo(ligado: boolean): EstadoPosicao {
   const [estado, setEstado] = useState<EstadoPosicao>({ tipo: 'buscando' });
-  const [naFrente, setNaFrente] = useState(AppState.currentState === 'active');
-  // O rumo pode chegar antes da primeira posição: guardado aqui, não se perde.
-  const rumo = useRef<number | null>(null);
-
-  useEffect(() => {
-    const s = AppState.addEventListener('change', (st) => setNaFrente(st === 'active'));
-    return () => s.remove();
-  }, []);
 
   useFocusEffect(
     useCallback(() => {
-      if (!ligado || !naFrente) return;
-
-      let cancelado = false;
-      const assinaturas: Location.LocationSubscription[] = [];
-      // Uma assinatura que chega depois da limpeza é desligada na hora.
-      const guardar = (s: Location.LocationSubscription) => (cancelado ? s.remove() : assinaturas.push(s));
-      const falhar = () => {
-        if (!cancelado) setEstado(INDISPONIVEL);
-      };
-
-      setEstado((e) => (e.tipo === 'ok' ? e : { tipo: 'buscando' }));
-
-      (async () => {
-        try {
-          const permissao = await Location.requestForegroundPermissionsAsync();
-          if (cancelado) return;
-          if (permissao.status !== 'granted') return falhar();
-
-          guardar(
-            await Location.watchPositionAsync(
-              { accuracy: Location.Accuracy.High, distanceInterval: 3, timeInterval: 2000 },
-              (loc) => {
-                if (cancelado) return;
-                const { latitude, longitude } = loc.coords;
-                setEstado({ tipo: 'ok', posicao: { latitude, longitude }, rumo: rumo.current });
-              },
-              falhar,
-            ),
-          );
-        } catch {
-          // watchPositionAsync rejeita quando a localização do celular está desligada
-          return falhar();
-        }
-
-        try {
-          guardar(
-            await Location.watchHeadingAsync((h) => {
-              const novo = rumoValido(h.trueHeading, h.magHeading);
-              if (cancelado || novo === null || !mudouRumo(rumo.current, novo)) return;
-              rumo.current = novo;
-              setEstado((e) => (e.tipo === 'ok' ? { ...e, rumo: novo } : e));
-            }),
-          );
-        } catch {
-          // sem bússola: o mapa fica com o norte para cima
-        }
-      })();
-
-      return () => {
-        cancelado = true;
-        assinaturas.forEach((s) => s.remove());
-      };
-    }, [ligado, naFrente]),
+      if (!ligado) return;
+      // Ao voltar para a tela, mantém a última posição em vez de piscar "buscando".
+      return acompanharPosicao(
+        apiExpo,
+        (e) => setEstado((atual) => (e.tipo === 'buscando' && atual.tipo === 'ok' ? atual : e)),
+        CONFERIR_SERVICOS_MS,
+      );
+    }, [ligado]),
   );
 
   return ligado ? estado : INDISPONIVEL;

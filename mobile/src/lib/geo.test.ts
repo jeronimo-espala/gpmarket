@@ -28,7 +28,8 @@ test('centroEntre', () =>
   }));
 
 test('zoomParaEnquadrar', () => {
-  assert.ok(Math.abs(zoomParaEnquadrar(100, -23, 200) - 17.55) < 0.01);
+  // margem de 2×: cada ponto fica a 50 dp da borda, e o pino (~40 dp acima da ponta) não corta
+  assert.ok(Math.abs(zoomParaEnquadrar(100, -23, 200) - 17.14) < 0.01);
   assert.equal(zoomParaEnquadrar(5, -23, 200), 19);
   assert.equal(zoomParaEnquadrar(0, -23, 200), 19);
   assert.equal(zoomParaEnquadrar(20000, -23, 200), 14);
