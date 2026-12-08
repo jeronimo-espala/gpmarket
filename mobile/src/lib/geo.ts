@@ -32,7 +32,7 @@ export function centroEntre(a: Ponto, b: Ponto): Ponto {
 export function zoomParaEnquadrar(metros: number, latitude: number, alturaDp: number): number {
   const metrosPorDp = (metros * 2) / alturaDp; // 2×: cada ponto a 1/4 da borda, sobra lugar para a cabeça do pino
   const zoom = Math.log2((156543.03392 * Math.cos(rad(latitude))) / metrosPorDp);
-  return Math.min(19, Math.max(14, zoom));
+  return Math.min(19, Math.max(2, zoom)); // 19: mais perto não ajuda; 2: o mínimo do Google Maps
 }
 
 /** Rumo da bússola em graus; o expo-location devolve -1 quando não sabe. */

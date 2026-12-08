@@ -32,7 +32,9 @@ test('zoomParaEnquadrar', () => {
   assert.ok(Math.abs(zoomParaEnquadrar(100, -23, 200) - 17.14) < 0.01);
   assert.equal(zoomParaEnquadrar(5, -23, 200), 19);
   assert.equal(zoomParaEnquadrar(0, -23, 200), 19);
-  assert.equal(zoomParaEnquadrar(20000, -23, 200), 14);
+  // longe (amigo em outro bairro/cidade): afasta o quanto for preciso para caber os dois pinos
+  assert.ok(Math.abs(zoomParaEnquadrar(20000, -23, 200) - 9.49) < 0.01);
+  assert.equal(zoomParaEnquadrar(20_000_000, -23, 200), 2); // limite do Google Maps
 });
 
 test('rumoValido', () => {
