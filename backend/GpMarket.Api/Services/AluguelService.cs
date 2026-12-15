@@ -69,6 +69,17 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
         foreach (var preco in request.Itens.Select(l => precos[l.PrecoId]).DistinctBy(p => p.Id).Where(p => !p.Ativo))
             avisos.Add($"{preco.BarracaItem!.Nome}: a opção de preço '{Descrever(preco)}' está inativa.");
 
+        var pagarNoFim = request.PagarNoFim ?? true;
+        FormaPagamento? forma = null;
+        if (request.FormaPagamento is not null)
+        {
+            if (!TryForma(request.FormaPagamento, out var f))
+                return Resultado<AluguelResponse>.Erro(TipoFalha.Invalido, MensagemFormaInvalida);
+            forma = f;
+        }
+        else if (!pagarNoFim)
+            return Resultado<AluguelResponse>.Erro(TipoFalha.Invalido, "Escolha a forma de pagamento.");
+
         var agora = DateTime.UtcNow;
         var aluguel = new Aluguel
         {
@@ -79,6 +90,8 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
             ClienteTelefone = Limpar(request.ClienteTelefone),
             Status = StatusAluguel.Ativo,
             IniciadoEm = agora,
+            FormaPagamento = forma,
+            PagarNoFim = pagarNoFim,
             CriadoPorId = usuarioId,
             CriadoEm = agora,
             AtualizadoEm = agora,
@@ -97,6 +110,12 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
                 };
             }).ToList()
         };
+
+        if (!pagarNoFim)
+        {
+            aluguel.ValorTotal = request.ValorPago ?? CalculoAluguel.ValorPrimeiroBloco(aluguel.Itens);
+            aluguel.PagoEm = request.Recebido ? agora : null;
+        }
 
         await repository.AdicionarAsync(aluguel);
 
@@ -298,6 +317,18 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
     private static string Descrever(BarracaPreco p) =>
         p.Modalidade == ModalidadeCobranca.Periodo ? $"período de {p.DuracaoHoras}h" : EnumTextos.Modalidade[p.Modalidade];
 
+    private const string MensagemFormaInvalida = "Forma de pagamento inválida. Use: pix, dinheiro, cartao.";
+
+    private static bool TryForma(string? texto, out FormaPagamento forma)
+    {
+        var encontrada = EnumTextos.FormaPagamento
+            .Where(p => p.Value == texto?.Trim().ToLowerInvariant())
+            .Select(p => (FormaPagamento?)p.Key)
+            .FirstOrDefault();
+        forma = encontrada ?? default;
+        return encontrada is not null;
+    }
+
     private AluguelResponse ToResponse(Aluguel a, List<string>? avisos = null)
     {
         // Ativo: quanto daria se finalizasse agora (ou até o pedido do cliente). Finalizado: o que
@@ -316,6 +347,7 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
             a.Latitude, a.Longitude, a.PrecisaoMetros,
             a.LocalizacaoOrigem is null ? null : EnumTextos.OrigemLocalizacao[a.LocalizacaoOrigem.Value],
             a.LocalizacaoEm, a.IniciadoEm, a.FinalizadoEm, a.EncerramentoSolicitadoEm, a.ValorTotal, calculado,
+            a.FormaPagamento is null ? null : EnumTextos.FormaPagamento[a.FormaPagamento.Value], a.PagarNoFim, a.PagoEm,
             itens, avisos ?? []);
     }
 }

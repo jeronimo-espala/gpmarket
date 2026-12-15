@@ -4,10 +4,18 @@ namespace GpMarket.Api.Dtos;
 
 // ---------- Dono da barraca (app) ----------
 
+/// <param name="PagarNoFim">Vazio = pagar no fim (app antigo, sem campos de pagamento).</param>
+/// <param name="FormaPagamento">pix / dinheiro / cartao. Obrigatória ao pagar agora.</param>
+/// <param name="ValorPago">Só ao pagar agora. Vazio = primeiro bloco de cobrança.</param>
+/// <param name="Recebido">Só ao pagar agora: o dono já confirmou que recebeu.</param>
 public record CriarAluguelRequest(
     [StringLength(120)] string? ClienteNome,
     [StringLength(20)] string? ClienteTelefone,
-    [Required, MinLength(1)] List<CriarAluguelItemRequest> Itens);
+    [Required, MinLength(1)] List<CriarAluguelItemRequest> Itens,
+    bool? PagarNoFim = null,
+    string? FormaPagamento = null,
+    [Range(typeof(decimal), "0", "99999999")] decimal? ValorPago = null,
+    bool Recebido = false);
 
 /// <param name="PrecoId">Opção de barraca_precos: já identifica o item e a modalidade.</param>
 /// <param name="ValorUnitario">Preço cobrado por unidade. Vazio = valor da tabela.</param>
@@ -38,6 +46,9 @@ public record AluguelResponse(
     DateTime? EncerramentoSolicitadoEm,
     decimal? ValorTotal,
     decimal? ValorTotalCalculado,
+    string? FormaPagamento,
+    bool PagarNoFim,
+    DateTime? PagoEm,
     List<AluguelItemResponse> Itens,
     List<string> Avisos);
 

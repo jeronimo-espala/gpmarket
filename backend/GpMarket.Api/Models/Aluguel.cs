@@ -28,6 +28,9 @@ public class Aluguel
     // mas o tempo cobrado para aqui. Volta a null se o pedido for desfeito.
     public DateTime? EncerramentoSolicitadoEm { get; set; }
     public decimal? ValorTotal { get; set; } // calculado ao finalizar; o dono pode editar
+    public FormaPagamento? FormaPagamento { get; set; }
+    public bool PagarNoFim { get; set; } = true; // false = o cliente paga na hora de alugar
+    public DateTime? PagoEm { get; set; } // quando o dono confirmou "Recebi"; vazio = a receber
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }
 
@@ -49,6 +52,14 @@ public enum StatusAluguel
     Ativo,
     Finalizado,
     Cancelado
+}
+
+/// <summary>Gravado no banco como 'pix' / 'dinheiro' / 'cartao'.</summary>
+public enum FormaPagamento
+{
+    Pix,
+    Dinheiro,
+    Cartao
 }
 
 /// <summary>Gravado no banco como 'cliente' / 'manual'.</summary>
