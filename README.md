@@ -212,6 +212,38 @@ Aluguel__LinkClienteBase=https://<algo>.trycloudflare.com/a dotnet run
 O endereço do túnel muda a cada vez. Pelo túnel responde tudo, menos o Swagger (as rotas do dono
 exigem login), mas ainda assim feche quando terminar de testar. O app continua usando a `EXPO_PUBLIC_API_URL` de sempre.
 
+## Produção (VPS)
+
+Tudo roda em Docker numa VPS Ubuntu, pelos arquivos de `deploy/`: Postgres, Flyway, a API
+(`backend/GpMarket.Api/Dockerfile`) e o **Caddy**, que faz o HTTPS automático (Let's Encrypt).
+Só o Caddy publica portas (80 e 443): o Docker passa por cima do firewall, então o Postgres e a
+API ficam só na rede interna.
+
+No servidor, o projeto fica em `/opt/gpmarket`, e o `/opt/gpmarket/deploy/.env` (fora do git,
+modelo em `deploy/.env.example`) guarda o `DOMINIO` e a senha do banco. Sem domínio próprio,
+use o sslip.io (`<ip-com-traços>.sslip.io`).
+
+**Deploy** (na raiz do projeto; envia API, migrations e `deploy/`, aplica as migrations e sobe):
+
+```bash
+deploy/deploy.sh root@<ip-da-vps>
+```
+
+**Primeiro admin** (num terminal, porque pede a senha):
+
+```bash
+ssh -t root@<ip-da-vps> 'cd /opt/gpmarket/deploy && docker compose exec api dotnet GpMarket.Api.dll criar-admin <login>'
+```
+
+**Backup**: `deploy/backup.sh` roda todo dia às 03:30 UTC (cron em `/etc/cron.d/gpmarket-backup`)
+e guarda 14 dias em `/opt/gpmarket/backups`. Restaurar:
+`zcat <arquivo>.sql.gz | docker compose exec -T postgres psql -U gpmarket -d gpmarket`.
+
+**Logs**: `docker compose logs -f api` (em `/opt/gpmarket/deploy`).
+
+O Caddy está na lista `Seguranca:ProxiesConfiaveis` (IP fixo `172.30.0.10`): é dele que a API
+aceita o `X-Forwarded-For`. Sem isso, os limites por IP valeriam para todos os clientes juntos.
+
 ## 3. Mobile
 
 ```bash

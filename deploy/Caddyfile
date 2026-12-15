@@ -1,0 +1,6 @@
+# HTTPS automático (Let's Encrypt) para o DOMINIO do .env.
+# O Caddy troca o X-Forwarded-For pelo IP real de quem conectou: o cliente não consegue forjar.
+{$DOMINIO} {
+	encode zstd gzip
+	reverse_proxy api:8080
+}

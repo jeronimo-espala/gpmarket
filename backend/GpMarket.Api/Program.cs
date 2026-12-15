@@ -50,7 +50,7 @@ builder.Services.AddAuthentication(SessaoAuthenticationHandler.Esquema)
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
-builder.Services.AddSegurancaPublica();
+builder.Services.AddSegurancaPublica(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();

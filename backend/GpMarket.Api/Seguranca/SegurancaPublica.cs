@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -58,14 +59,19 @@ public static class SegurancaPublica
     public static string? CspDaRota(PathString caminho) =>
         !AplicaProtecao(caminho) ? null : EhPaginaWeb(caminho) ? CspPagina : CspApi;
 
-    public static IServiceCollection AddSegurancaPublica(this IServiceCollection services)
+    public static IServiceCollection AddSegurancaPublica(this IServiceCollection services, IConfiguration config)
     {
-        // O IP real do cliente vem do cabeçalho do túnel, aceito só quando a conexão chega de um
-        // proxy conhecido (por padrão, a própria máquina: é onde o cloudflared roda).
+        // O IP real do cliente vem do cabeçalho do proxy, aceito só quando a conexão chega de um
+        // proxy conhecido: a própria máquina (cloudflared) e os IPs de Seguranca:ProxiesConfiaveis
+        // (em produção, o Caddy, que roda em outro container). Sem isso, todos os clientes
+        // dividiriam o limite por IP do proxy.
+        var proxies = config.GetSection("Seguranca:ProxiesConfiaveis").Get<string[]>() ?? [];
         services.Configure<ForwardedHeadersOptions>(o =>
         {
             o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
             o.ForwardLimit = 1;
+            foreach (var ip in proxies)
+                o.KnownProxies.Add(IPAddress.Parse(ip));
         });
 
         services.AddRateLimiter(o =>
