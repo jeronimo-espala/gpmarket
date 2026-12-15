@@ -33,3 +33,8 @@ test('textoPagamento: aluguel antigo, sem forma', () =>
     textoPagamento({ ...base, status: 'finalizado', pagoEm: '2026-12-15T12:00:00Z', valorTotal: 70, pagarNoFim: true }),
     'Pago R$ 70',
   ));
+test('textoPagamento: finalizado e não pago vira a receber', () =>
+  assert.equal(
+    textoPagamento({ ...base, status: 'finalizado', pagarNoFim: true, formaPagamento: 'dinheiro', valorTotal: 70 }),
+    'A receber R$ 70 em dinheiro',
+  ));

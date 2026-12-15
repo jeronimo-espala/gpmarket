@@ -23,14 +23,13 @@ export function aReceber(a: Pick<Aluguel, 'status' | 'pagoEm'>): boolean {
   return a.status !== 'cancelado' && a.pagoEm === null;
 }
 
-/** Linha de situação do pagamento. `agora` fica para o futuro; hoje o texto não depende da hora. */
+/** Linha de situação do pagamento. */
 export function textoPagamento(
   a: Pick<Aluguel, 'status' | 'pagoEm' | 'formaPagamento' | 'valorTotal' | 'pagarNoFim'>,
-  _agora: number = Date.now(),
 ): string {
   const valor = a.valorTotal === null ? '' : ` ${reais(a.valorTotal)}`;
   const como = a.formaPagamento ? ` ${COMO[a.formaPagamento]}` : '';
   if (a.pagoEm !== null) return `Pago${valor}${como}`;
-  if (a.pagarNoFim) return 'Paga no fim';
+  if (a.pagarNoFim && a.status === 'ativo') return 'Paga no fim';
   return `A receber${valor}${como}`;
 }
