@@ -1,16 +1,19 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Aluguel, alugueisApi } from '../../../api/alugueis';
+import { Aluguel, FormaPagamento, alugueisApi } from '../../../api/alugueis';
 import { mensagemDe } from '../../../api/http';
 import { Aviso } from '../../../components/Aviso';
 import { Botao } from '../../../components/Botao';
+import { Escolha } from '../../../components/Escolha';
+import { Folha } from '../../../components/Folha';
 import { IconeAcao, Tela } from '../../../components/Tela';
 import { FinalizarFolha } from '../../../features/aluguel/FinalizarFolha';
 import { MapaAteCliente } from '../../../features/aluguel/MapaAteCliente';
 import { MapaPonto } from '../../../features/barraca/MapaPonto';
+import { FORMAS, aReceber, textoPagamento } from '../../../lib/pagamento';
 import { PRECISAO_ACEITAVEL_M } from '../../../lib/geo';
 import { nomeModalidade, reais } from '../../../lib/formato';
 import { duracao, fimDaCobranca, horario, passouDoBloco, useAgora, valorAte } from '../../../lib/tempo';
@@ -29,6 +32,10 @@ export default function DetalheAluguel() {
   const [finalizando, setFinalizando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [desfazendo, setDesfazendo] = useState(false);
+  const [trocando, setTrocando] = useState(false);
+  const [recebendo, setRecebendo] = useState(false);
+  const [salvandoForma, setSalvandoForma] = useState(false);
+  const [erroForma, setErroForma] = useState<string | null>(null);
 
   const carregar = useCallback(
     () =>
@@ -101,8 +108,40 @@ export default function DetalheAluguel() {
     Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm).catch(() => {});
     setFinalizando(false);
     setAluguel(a);
-    // Já cobra: QR do Pix ou envio pelo WhatsApp. "Pronto" lá volta para a lista.
-    router.replace({ pathname: '/aluguel/[id]/pix', params: { id: a.id } });
+    // Já pago (ou recebido em dinheiro/cartão): só volta. Pix ainda por receber abre o QR.
+    if (a.pagoEm) router.back();
+    else router.replace({ pathname: '/aluguel/[id]/pix', params: { id: a.id, receber: '1' } });
+  };
+
+  const abrirPixParaReceber = (a: Aluguel) =>
+    router.push({ pathname: '/aluguel/[id]/pix', params: { id: a.id, receber: '1' } });
+
+  const receber = async (a: Aluguel) => {
+    if (a.formaPagamento === 'pix') return abrirPixParaReceber(a);
+    // sem forma gravada (aluguel antigo), cai em dinheiro: o dono pode trocar depois
+    setRecebendo(true);
+    try {
+      setAluguel(await alugueisApi.receber(a.id, a.formaPagamento ?? 'dinheiro'));
+      setErro(null);
+    } catch (e) {
+      setErro(mensagemDe(e));
+    } finally {
+      setRecebendo(false);
+    }
+  };
+
+  const trocarForma = async (forma: FormaPagamento) => {
+    if (!aluguel) return;
+    setSalvandoForma(true);
+    setErroForma(null);
+    try {
+      setAluguel(await alugueisApi.trocarForma(aluguel.id, forma));
+      setTrocando(false);
+    } catch (e) {
+      setErroForma(mensagemDe(e));
+    } finally {
+      setSalvandoForma(false);
+    }
   };
 
   if (!aluguel) {
@@ -200,13 +239,36 @@ export default function DetalheAluguel() {
           aluguel.valorTotal !== aluguel.valorTotalCalculado && (
             <Text style={styles.nota}>Valor combinado. Pela tabela seria {reais(aluguel.valorTotalCalculado)}.</Text>
           )}
+        {aluguel.status !== 'cancelado' && (
+          <View style={styles.pagamento}>
+            <Text style={styles.pagamentoTexto}>{textoPagamento(aluguel)}</Text>
+            <Pressable
+              onPress={() => {
+                setErroForma(null);
+                setTrocando(true);
+              }}
+              accessibilityRole="button"
+              hitSlop={8}
+            >
+              <Text style={styles.link}>Trocar forma</Text>
+            </Pressable>
+          </View>
+        )}
+        {aReceber(aluguel) && !(ativo && aluguel.pagarNoFim) && (
+          <Botao
+            titulo="Recebi"
+            style={{ marginTop: space.sm }}
+            carregando={recebendo}
+            onPress={() => receber(aluguel)}
+          />
+        )}
         {/* No histórico o Pix é ação secundária: fica junto do valor, e não fixo no rodapé. */}
-        {aluguel.status === 'finalizado' && (
+        {aluguel.status === 'finalizado' && aReceber(aluguel) && (
           <Botao
             titulo="Cobrar com Pix"
             variante="contorno"
             style={{ marginTop: space.sm }}
-            onPress={() => router.push({ pathname: '/aluguel/[id]/pix', params: { id: aluguel.id } })}
+            onPress={() => abrirPixParaReceber(aluguel)}
           />
         )}
         {estourados.length > 0 && (
@@ -297,6 +359,12 @@ export default function DetalheAluguel() {
           />
         )}
       </ScrollView>
+
+      <Folha visivel={trocando} titulo="Forma de pagamento" onFechar={() => setTrocando(false)}>
+        {erroForma && <Aviso texto={erroForma} />}
+        <Escolha opcoes={FORMAS} valor={aluguel.formaPagamento ?? 'pix'} onChange={trocarForma} />
+        {salvandoForma && <ActivityIndicator color={colors.tinta} />}
+      </Folha>
 
       {ativo && (
         <FinalizarFolha
@@ -391,5 +459,14 @@ const styles = StyleSheet.create({
     padding: space.md,
   },
   semLocalTexto: { flex: 1, fontFamily: fonts.texto, fontSize: size.corpo, lineHeight: 22, color: colors.tinta },
+  pagamento: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: space.sm,
+    marginTop: space.xs,
+  },
+  pagamentoTexto: { flex: 1, fontFamily: fonts.textoForte, fontSize: size.corpo, color: colors.tinta },
+  link: { fontFamily: fonts.textoForte, fontSize: size.corpo, color: colors.tinta, textDecorationLine: 'underline' },
   botaoValor: { fontFamily: fonts.numero, fontSize: 26, color: colors.tinta },
 });
