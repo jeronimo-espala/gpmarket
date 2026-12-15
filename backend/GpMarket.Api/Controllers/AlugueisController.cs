@@ -25,7 +25,7 @@ public class AlugueisController(IAluguelService service) : ControllerBase
     [HttpPost("api/barracas/{barracaId:guid}/alugueis")]
     public async Task<ActionResult<AluguelResponse>> Criar(Guid barracaId, CriarAluguelRequest request)
     {
-        var resultado = await service.CriarAsync(barracaId, request);
+        var resultado = await service.CriarAsync(barracaId, User.UsuarioId(), request);
         if (!resultado.Sucesso) return this.Responder(resultado);
         return CreatedAtAction(nameof(Obter), new { id = resultado.Valor!.Id }, resultado.Valor);
     }
@@ -42,7 +42,7 @@ public class AlugueisController(IAluguelService service) : ControllerBase
     [AcessoBarraca(OrigemBarraca.Aluguel, "id")]
     [HttpPost("api/alugueis/{id:guid}/finalizar")]
     public async Task<ActionResult<AluguelResponse>> Finalizar(Guid id, FinalizarAluguelRequest? request)
-        => this.Responder(await service.FinalizarAsync(id, request ?? new FinalizarAluguelRequest(null)));
+        => this.Responder(await service.FinalizarAsync(id, User.UsuarioId(), request ?? new FinalizarAluguelRequest(null)));
 
     // O cliente pediu para encerrar pela página do QR, mas avisou o dono que vai ficar mais.
     [AcessoBarraca(OrigemBarraca.Aluguel, "id")]
@@ -53,5 +53,5 @@ public class AlugueisController(IAluguelService service) : ControllerBase
     [AcessoBarraca(OrigemBarraca.Aluguel, "id")]
     [HttpPost("api/alugueis/{id:guid}/cancelar")]
     public async Task<ActionResult<AluguelResponse>> Cancelar(Guid id)
-        => this.Responder(await service.CancelarAsync(id));
+        => this.Responder(await service.CancelarAsync(id, User.UsuarioId()));
 }

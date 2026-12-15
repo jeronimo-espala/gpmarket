@@ -109,8 +109,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(a => a.ValorTotal).HasColumnName("valor_total").HasPrecision(10, 2);
             e.Property(a => a.CriadoEm).HasColumnName("criado_em");
             e.Property(a => a.AtualizadoEm).HasColumnName("atualizado_em");
+            e.Property(a => a.CriadoPorId).HasColumnName("criado_por_id");
+            e.Property(a => a.EncerradoPorId).HasColumnName("encerrado_por_id");
             e.HasIndex(a => a.CodigoAcesso).IsUnique();
             e.HasIndex(a => new { a.BarracaId, a.Status });
+            e.HasIndex(a => new { a.BarracaId, a.FinalizadoEm });
+            e.HasOne(a => a.CriadoPor).WithMany().HasForeignKey(a => a.CriadoPorId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(a => a.EncerradoPor).WithMany().HasForeignKey(a => a.EncerradoPorId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(a => a.Barraca)
                 .WithMany(b => b.Alugueis)
                 .HasForeignKey(a => a.BarracaId)

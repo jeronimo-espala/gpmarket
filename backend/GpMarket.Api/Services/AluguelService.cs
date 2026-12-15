@@ -35,7 +35,7 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
         return Resultado<List<DisponibilidadeItemResponse>>.Ok(resposta);
     }
 
-    public async Task<Resultado<AluguelResponse>> CriarAsync(Guid barracaId, CriarAluguelRequest request)
+    public async Task<Resultado<AluguelResponse>> CriarAsync(Guid barracaId, Guid usuarioId, CriarAluguelRequest request)
     {
         if (!await repository.BarracaExisteAsync(barracaId))
             return Resultado<AluguelResponse>.Erro(TipoFalha.NaoEncontrado, "Barraca não encontrada.");
@@ -79,6 +79,7 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
             ClienteTelefone = Limpar(request.ClienteTelefone),
             Status = StatusAluguel.Ativo,
             IniciadoEm = agora,
+            CriadoPorId = usuarioId,
             CriadoEm = agora,
             AtualizadoEm = agora,
             Itens = request.Itens.Select(l =>
@@ -131,7 +132,7 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
         return aluguel is null ? null : ToResponse(aluguel);
     }
 
-    public async Task<Resultado<AluguelResponse>> FinalizarAsync(Guid id, FinalizarAluguelRequest request)
+    public async Task<Resultado<AluguelResponse>> FinalizarAsync(Guid id, Guid usuarioId, FinalizarAluguelRequest request)
     {
         var aluguel = await repository.ObterPorIdAsync(id);
         if (aluguel is null)
@@ -143,6 +144,7 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
         var agora = DateTime.UtcNow;
         aluguel.Status = StatusAluguel.Finalizado;
         aluguel.FinalizadoEm = agora;
+        aluguel.EncerradoPorId = usuarioId;
         // Valor negociado com o cliente, ou o calculado pela regra (até o pedido do cliente, se houve).
         aluguel.ValorTotal = request.ValorTotal
             ?? CalculoAluguel.ValorTotal(aluguel.Itens, aluguel.IniciadoEm, aluguel.FimDaCobranca(agora));
@@ -152,7 +154,7 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
         return Resultado<AluguelResponse>.Ok(ToResponse(aluguel));
     }
 
-    public async Task<Resultado<AluguelResponse>> CancelarAsync(Guid id)
+    public async Task<Resultado<AluguelResponse>> CancelarAsync(Guid id, Guid usuarioId)
     {
         var aluguel = await repository.ObterPorIdAsync(id);
         if (aluguel is null)
@@ -164,6 +166,7 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
         var agora = DateTime.UtcNow;
         aluguel.Status = StatusAluguel.Cancelado;
         aluguel.FinalizadoEm = agora;
+        aluguel.EncerradoPorId = usuarioId;
         aluguel.ValorTotal = null;
         aluguel.AtualizadoEm = agora;
 

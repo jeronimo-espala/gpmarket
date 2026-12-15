@@ -31,6 +31,12 @@ public class Aluguel
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }
 
+    // Quem criou no app e quem finalizou/cancelou. Nulos nos aluguéis anteriores à V8.
+    public Guid? CriadoPorId { get; set; }
+    public Usuario? CriadoPor { get; set; }
+    public Guid? EncerradoPorId { get; set; }
+    public Usuario? EncerradoPor { get; set; }
+
     public List<AluguelItem> Itens { get; set; } = [];
 
     /// <summary>Até quando o tempo conta: o pedido do cliente, o fim do aluguel ou agora.</summary>
