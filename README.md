@@ -94,6 +94,30 @@ O corpo de barracas separa os dados da barraca do vínculo:
 `{ "barraca": { ...mesmos campos de PUT /api/barracas/{id} }, "donoId": "...", "ajudanteIds": [] }`.
 `donoId` deve ser de um usuário `dono` e `ajudanteIds` só de usuários `ajudante`.
 
+### Painel do dono (web)
+
+A página `/painel` (HTML + JS puro em `wwwroot/painel`) é o acesso gerencial do dono pelo navegador,
+**só para ver**: o que está na rua agora (atualiza a cada 30 s), o que foi encerrado hoje e o
+financeiro por período. Usa o mesmo login do app e só aceita quem é `dono`; mostra só as barracas
+de que ele é dono. Ajudante e admin recebem `403`; barraca de outro dono, `404`.
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| GET | `/api/painel/barracas` | Barracas do dono logado |
+| GET | `/api/painel/barracas/{id}/hoje` | Resumo do dia, aluguéis na rua e encerrados hoje |
+| GET | `/api/painel/barracas/{id}/financeiro?de=AAAA-MM-DD&ate=AAAA-MM-DD` | Totais, por dia, por item, por modalidade e por ajudante. Sem datas: últimos 30 dias. Máximo 366 dias |
+| GET | `/api/painel/barracas/{id}/financeiro.csv?de=&ate=` | Um aluguel encerrado por linha (`;`, vírgula decimal, UTF-8 com BOM) |
+
+Regras das contas (`Services/Painel/PainelCalculos.cs`):
+
+- o "dia" é o de Brasília (`America/Sao_Paulo`); o dinheiro entra no dia em que o aluguel foi finalizado, e cancelado não soma;
+- desconto = valor de tabela − valor cobrado (nunca negativo), com o valor de tabela calculado pela mesma regra de tempo;
+- o valor de um aluguel com vários itens é dividido entre eles na proporção de `valor_unitario × quantidade`.
+
+**Quem fez cada aluguel.** Desde a migration V8, a API grava em `alugueis.criado_por_id` quem criou e
+em `encerrado_por_id` quem finalizou ou cancelou, a partir do login (o app não muda). Aluguéis
+anteriores aparecem como "Não registrado".
+
 ### Permissões na barraca
 
 | Ação na barraca | Dono | Ajudante | Admin (página web) |
@@ -196,7 +220,7 @@ o dono simplesmente finaliza pelo app, como sempre.
 - **trava de rede local só no Swagger**: uma requisição que chega por proxy/túnel (tem
   `X-Forwarded-For`, `CF-Connecting-IP` etc.) não alcança `/swagger` (404). Todas as outras rotas
   respondem pelo túnel e são protegidas por login (rotas do dono, `/api/auth`, `/api/admin`) ou
-  são públicas de propósito (`/a`, `/cliente`, `/api/publico`). Configurável em
+  são públicas de propósito (`/a`, `/cliente`, `/api/publico`, e as páginas `/admin` e `/painel`, que só servem o HTML e pedem login para os dados). Configurável em
   `Seguranca:RotasDoDonoSoNaRedeLocal` (o nome ficou, mas hoje a chave controla só o Swagger);
 - login limitado a 10 tentativas por minuto por IP;
 - os cabeçalhos de segurança e o 500 genérico valem para tudo, menos o Swagger.
