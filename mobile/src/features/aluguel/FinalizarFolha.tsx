@@ -48,7 +48,7 @@ export function FinalizarFolha({ aluguel, visivel, onFechar, onFinalizado }: Pro
     setSalvando(true);
     setErro(null);
     try {
-      onFinalizado(await alugueisApi.finalizar(aluguel.id, numero));
+      onFinalizado(await alugueisApi.finalizar(aluguel.id, { valorTotal: numero }));
     } catch (e) {
       setErro(mensagemDe(e));
     } finally {

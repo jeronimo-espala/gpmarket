@@ -72,6 +72,10 @@ export default function NovoAluguel() {
           quantidade: e.quantidade,
           valorUnitario: e.valor === null ? null : valorDe(e),
         })),
+        pagarNoFim: true,
+        formaPagamento: null,
+        valorPago: null,
+        recebido: false,
       });
       Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm).catch(() => {});
       router.replace({ pathname: '/aluguel/[id]/qr', params: { id: novo.id } });
