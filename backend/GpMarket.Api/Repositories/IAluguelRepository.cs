@@ -18,6 +18,9 @@ public interface IAluguelRepository
     Task<bool> CodigoAcessoExisteAsync(string codigoAcesso);
     Task<List<Aluguel>> ListarAsync(Guid barracaId, StatusAluguel? status);
 
+    /// <summary>Finalizados desde a data e ainda sem recebimento confirmado, mais recente primeiro.</summary>
+    Task<List<Aluguel>> ListarEncerradosAReceberAsync(Guid barracaId, DateTime desde);
+
     /// <summary>Com os itens (e o BarracaItem de cada um) carregados.</summary>
     Task<Aluguel?> ObterPorIdAsync(Guid id);
 

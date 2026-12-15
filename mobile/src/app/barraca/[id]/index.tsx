@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Aluguel, alugueisApi } from '../../../api/alugueis';
@@ -10,7 +10,7 @@ import { FichaAluguel } from '../../../features/aluguel/FichaAluguel';
 import { useBarraca } from '../../../features/barraca/BarracaContext';
 import { reais } from '../../../lib/formato';
 import { fimDaCobranca, useAgora, valorAte } from '../../../lib/tempo';
-import { colors, fonts, size, space } from '../../../theme';
+import { colors, fonts, size, space, toque } from '../../../theme';
 import { usePuxarParaAtualizar } from '../../../lib/usePuxarParaAtualizar';
 
 // Recarrega de tempos em tempos para ver a localização e os pedidos de encerramento do QR.
@@ -32,6 +32,7 @@ export default function NaRua() {
   const router = useRouter();
   const agora = useAgora();
   const [alugueis, setAlugueis] = useState<Aluguel[] | null>(null);
+  const [aReceber, setAReceber] = useState<Aluguel[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   // Pedidos já vistos, para vibrar só quando chega um novo (e não na primeira carga).
   const pedidosVistos = useRef<Set<string> | null>(null);
@@ -39,7 +40,11 @@ export default function NaRua() {
   const carregar = useCallback(
     async (silencioso = false) => {
       try {
+        // A faixa é um extra: se esta busca falhar, a lista de ativos segue funcionando.
+        const encerrados = alugueisApi.encerradosAReceber(barraca.id).catch(() => null);
         const lista = await alugueisApi.listar(barraca.id, 'ativo');
+        const pendentes = await encerrados;
+        if (pendentes) setAReceber(pendentes);
         const pedidos = new Set(lista.filter((a) => a.encerramentoSolicitadoEm).map((a) => a.id));
         if (pedidosVistos.current && [...pedidos].some((id) => !pedidosVistos.current!.has(id))) {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
@@ -64,6 +69,8 @@ export default function NaRua() {
   const { puxando, aoPuxar } = usePuxarParaAtualizar(carregar);
 
   const total = alugueis?.reduce((s, a) => s + valorAte(a.itens, a.iniciadoEm, fimDaCobranca(a, agora)), 0) ?? 0;
+  const somaAReceber = aReceber.reduce((s, a) => s + (a.valorTotal ?? 0), 0);
+  const textoFaixa = `${aReceber.length} ${aReceber.length === 1 ? 'encerrado sem receber' : 'encerrados sem receber'} · ${reais(somaAReceber)}`;
   const vazio = alugueis?.length === 0;
 
   return (
@@ -78,6 +85,17 @@ export default function NaRua() {
         ListHeaderComponent={
           <>
             {erro && <Aviso texto={erro} />}
+            {aReceber.length > 0 && (
+              <Pressable
+                onPress={() => router.push({ pathname: '/aluguel/a-receber', params: { barracaId: barraca.id } })}
+                android_ripple={{ color: 'rgba(255,255,255,0.2)' }}
+                style={styles.faixa}
+                accessibilityRole="button"
+                accessibilityLabel={textoFaixa}
+              >
+                <Text style={styles.faixaTexto}>{textoFaixa}</Text>
+              </Pressable>
+            )}
             {!!alugueis?.length && (
               <View style={styles.resumo}>
                 <Text style={styles.resumoTexto}>
@@ -127,6 +145,15 @@ export default function NaRua() {
 
 const styles = StyleSheet.create({
   lista: { paddingHorizontal: space.md, paddingTop: space.xs, paddingBottom: space.md },
+  faixa: {
+    minHeight: toque.principal,
+    justifyContent: 'center',
+    paddingHorizontal: space.md,
+    marginBottom: space.sm,
+    borderRadius: 14,
+    backgroundColor: colors.sinal,
+  },
+  faixaTexto: { fontFamily: fonts.textoForte, fontSize: size.corpo, color: colors.papel },
   resumo: {
     flexDirection: 'row',
     justifyContent: 'space-between',

@@ -107,6 +107,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(a => a.FinalizadoEm).HasColumnName("finalizado_em");
             e.Property(a => a.EncerramentoSolicitadoEm).HasColumnName("encerramento_solicitado_em");
             e.Property(a => a.ValorTotal).HasColumnName("valor_total").HasPrecision(10, 2);
+            e.Property(a => a.FormaPagamento).HasColumnName("forma_pagamento").HasMaxLength(20)
+                .HasConversion(new EnumTextoConverter<FormaPagamento>(EnumTextos.FormaPagamento));
+            e.Property(a => a.PagarNoFim).HasColumnName("pagar_no_fim");
+            e.Property(a => a.PagoEm).HasColumnName("pago_em");
             e.Property(a => a.CriadoEm).HasColumnName("criado_em");
             e.Property(a => a.AtualizadoEm).HasColumnName("atualizado_em");
             e.Property(a => a.CriadoPorId).HasColumnName("criado_por_id");

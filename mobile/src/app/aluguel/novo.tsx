@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Disponibilidade, OpcaoPreco, alugueisApi } from '../../api/alugueis';
+import { Disponibilidade, FormaPagamento, OpcaoPreco, alugueisApi } from '../../api/alugueis';
 import { mensagemDe } from '../../api/http';
 import { Aviso } from '../../components/Aviso';
 import { Botao } from '../../components/Botao';
 import { Campo } from '../../components/Campo';
 import { Contador } from '../../components/Contador';
+import { Escolha as EscolhaBotoes } from '../../components/Escolha';
 import { Tela } from '../../components/Tela';
 import { lerValor, nomeModalidade, reais, valorParaCampo } from '../../lib/formato';
+import { FORMAS, valorPrimeiroBloco } from '../../lib/pagamento';
 import { colors, fonts, raio, size, space, toque } from '../../theme';
 
 /** O que foi escolhido de um item: a opção de preço, quantas unidades e, se mudou, o valor combinado. */
@@ -28,6 +30,10 @@ export default function NovoAluguel() {
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [tentou, setTentou] = useState(false);
+  const [quando, setQuando] = useState<'agora' | 'fim'>('agora');
+  const [forma, setForma] = useState<FormaPagamento>('pix');
+  // null: o campo acompanha o total; vira texto quando o dono edita
+  const [valorAgora, setValorAgora] = useState<string | null>(null);
 
   const carregar = () => {
     setErro(null);
@@ -56,11 +62,15 @@ export default function NovoAluguel() {
   const linhas = Object.entries(escolhas);
   const valorDe = (e: Escolha) => (e.valor === null ? e.preco.valor : lerValor(e.valor));
   const valorInvalido = linhas.some(([, e]) => valorDe(e) === null);
-  const total = linhas.reduce((s, [, e]) => s + (valorDe(e) ?? 0) * e.quantidade, 0);
+  const total = valorPrimeiroBloco(linhas.map(([, e]) => ({ valor: valorDe(e) ?? 0, quantidade: e.quantidade })));
+  const agora = quando === 'agora';
+  const textoAgora = valorAgora ?? valorParaCampo(total);
+  const pago = lerValor(textoAgora);
+  const pagoInvalido = agora && (pago === null || pago <= 0);
 
   const alugar = async () => {
     setTentou(true);
-    if (!linhas.length || valorInvalido) return;
+    if (!linhas.length || valorInvalido || pagoInvalido) return;
     setSalvando(true);
     setErro(null);
     try {
@@ -72,15 +82,29 @@ export default function NovoAluguel() {
           quantidade: e.quantidade,
           valorUnitario: e.valor === null ? null : valorDe(e),
         })),
+        pagarNoFim: !agora,
+        formaPagamento: agora ? forma : null,
+        valorPago: agora ? pago : null,
+        recebido: agora && forma !== 'pix',
       });
       Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm).catch(() => {});
-      router.replace({ pathname: '/aluguel/[id]/qr', params: { id: novo.id } });
+      if (agora && forma === 'pix') {
+        router.replace({ pathname: '/aluguel/[id]/pix', params: { id: novo.id, receber: '1', seguir: 'qr' } });
+      } else {
+        router.replace({ pathname: '/aluguel/[id]/qr', params: { id: novo.id } });
+      }
     } catch (e) {
       setErro(mensagemDe(e));
     } finally {
       setSalvando(false);
     }
   };
+
+  const tituloBotao = !agora
+    ? 'Começar aluguel'
+    : forma === 'pix'
+      ? 'Começar e cobrar no Pix'
+      : `Recebi ${pago !== null ? reais(pago) : 'R$ 0,00'} · Começar`;
 
   return (
     <Tela
@@ -91,7 +115,7 @@ export default function NovoAluguel() {
           <>
             {tentou && !linhas.length && <Text style={styles.faltou}>Escolha pelo menos um item.</Text>}
             <Botao
-              titulo="Começar aluguel"
+              titulo={tituloBotao}
               onPress={alugar}
               carregando={salvando}
               extra={linhas.length ? <Text style={styles.total}>{reais(total)}</Text> : undefined}
@@ -128,6 +152,36 @@ export default function NovoAluguel() {
             mostrarErro={tentou}
           />
         ))}
+
+        {!!itens?.length && (
+          <View style={styles.cliente}>
+            <Text style={styles.secao}>Pagamento</Text>
+            <Text style={styles.secaoAjuda}>O app só marca como pago quando você confirmar que recebeu.</Text>
+            <EscolhaBotoes
+              opcoes={[
+                { valor: 'agora', rotulo: 'Agora' },
+                { valor: 'fim', rotulo: 'No fim' },
+              ]}
+              valor={quando}
+              onChange={setQuando}
+            />
+            {agora && (
+              <>
+                <EscolhaBotoes opcoes={FORMAS} valor={forma} onChange={setForma} />
+                <Campo
+                  rotulo="Valor cobrado agora"
+                  prefixo="R$"
+                  value={textoAgora}
+                  onChangeText={(v) => setValorAgora(v.replace(/[^\d,.]/g, ''))}
+                  keyboardType="decimal-pad"
+                  maxLength={10}
+                  erro={tentou && pagoInvalido}
+                  ajuda={tentou && pagoInvalido ? 'Informe o valor, ex.: 15 ou 12,50.' : undefined}
+                />
+              </>
+            )}
+          </View>
+        )}
 
         {!!itens?.length && (
           <View style={styles.cliente}>

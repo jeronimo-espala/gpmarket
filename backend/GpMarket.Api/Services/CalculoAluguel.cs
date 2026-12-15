@@ -21,6 +21,10 @@ public static class CalculoAluguel
     public static decimal ValorTabela(IEnumerable<AluguelItem> itens, DateTime inicio, DateTime fim) =>
         Somar(itens, inicio, fim, i => i.ValorTabela);
 
+    /// <summary>Valor do primeiro bloco de cobrança (1 unidade de tempo de cada linha): sugestão ao pagar agora.</summary>
+    public static decimal ValorPrimeiroBloco(IEnumerable<AluguelItem> itens) =>
+        itens.Sum(i => i.ValorUnitario * i.Quantidade);
+
     private static decimal Somar(IEnumerable<AluguelItem> itens, DateTime inicio, DateTime fim, Func<AluguelItem, decimal> preco)
     {
         var horas = Math.Max(0, (fim - inicio).TotalHours);

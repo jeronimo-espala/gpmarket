@@ -38,6 +38,13 @@ public static class EnumTextos
         [Models.StatusAluguel.Cancelado] = "cancelado",
     };
 
+    public static readonly IReadOnlyDictionary<FormaPagamento, string> FormaPagamento = new Dictionary<FormaPagamento, string>
+    {
+        [Models.FormaPagamento.Pix] = "pix",
+        [Models.FormaPagamento.Dinheiro] = "dinheiro",
+        [Models.FormaPagamento.Cartao] = "cartao",
+    };
+
     public static readonly IReadOnlyDictionary<OrigemLocalizacao, string> OrigemLocalizacao = new Dictionary<OrigemLocalizacao, string>
     {
         [Models.OrigemLocalizacao.Cliente] = "cliente",
