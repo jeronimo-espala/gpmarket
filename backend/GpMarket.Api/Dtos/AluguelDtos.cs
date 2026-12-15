@@ -73,6 +73,7 @@ public record DisponibilidadeItemResponse(
     Guid BarracaItemId,
     string Nome,
     int QuantidadeTotal,
+    int ReposicaoHoje,
     int QuantidadeAlugada,
     int QuantidadeDisponivel,
     List<PrecoResponse> Precos);

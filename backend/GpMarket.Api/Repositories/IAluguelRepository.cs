@@ -13,6 +13,9 @@ public interface IAluguelRepository
     Task<Dictionary<Guid, int>> QuantidadesAlugadasAsync(Guid barracaId);
 
     /// <summary>Preços pelos ids, com o item carregado.</summary>
+    /// <summary>Soma das reposições de cada item da barraca lançadas a partir de <paramref name="desdeUtc"/>.</summary>
+    Task<Dictionary<Guid, int>> ReposicoesDesdeAsync(Guid barracaId, DateTime desdeUtc);
+
     Task<List<BarracaPreco>> ObterPrecosAsync(IEnumerable<Guid> ids);
 
     Task<bool> CodigoAcessoExisteAsync(string codigoAcesso);

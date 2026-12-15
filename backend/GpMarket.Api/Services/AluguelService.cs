@@ -20,20 +20,26 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
 
         var itens = await repository.ListarItensAtivosComPrecosAsync(barracaId);
         var alugadas = await repository.QuantidadesAlugadasAsync(barracaId);
+        var reposicoes = await ReposicoesDeHojeAsync(barracaId);
 
         var resposta = itens.Select(i =>
         {
             var alugada = alugadas.GetValueOrDefault(i.Id);
+            var reposicao = reposicoes.GetValueOrDefault(i.Id);
             var precos = i.Precos
                 .OrderBy(p => p.Modalidade).ThenBy(p => p.DuracaoHoras)
                 .Select(p => new PrecoResponse(p.Id, EnumTextos.Modalidade[p.Modalidade], p.DuracaoHoras, p.Valor))
                 .ToList();
             return new DisponibilidadeItemResponse(
-                i.Id, i.Nome, i.QuantidadeTotal, alugada, Math.Max(0, i.QuantidadeTotal - alugada), precos);
+                i.Id, i.Nome, i.QuantidadeTotal, reposicao, alugada,
+                EstoqueDoDia.Disponivel(i.QuantidadeTotal, reposicao, alugada), precos);
         }).ToList();
 
         return Resultado<List<DisponibilidadeItemResponse>>.Ok(resposta);
     }
+
+    private Task<Dictionary<Guid, int>> ReposicoesDeHojeAsync(Guid barracaId) =>
+        repository.ReposicoesDesdeAsync(barracaId, EstoqueDoDia.InicioDeHojeUtc(DateTime.UtcNow));
 
     public async Task<Resultado<AluguelResponse>> CriarAsync(Guid barracaId, Guid usuarioId, CriarAluguelRequest request)
     {
@@ -55,12 +61,14 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
         // Regras de negócio que não bloqueiam: viram avisos para o app mostrar.
         var avisos = new List<string>();
         var alugadas = await repository.QuantidadesAlugadasAsync(barracaId);
+        var reposicoes = await ReposicoesDeHojeAsync(barracaId);
         var pedidasPorItem = request.Itens
             .GroupBy(l => precos[l.PrecoId].BarracaItemId)
             .Select(g => (Item: precos[g.First().PrecoId].BarracaItem!, Quantidade: g.Sum(l => l.Quantidade)));
         foreach (var (item, quantidade) in pedidasPorItem)
         {
-            var disponivel = Math.Max(0, item.QuantidadeTotal - alugadas.GetValueOrDefault(item.Id));
+            var disponivel = EstoqueDoDia.Disponivel(
+                item.QuantidadeTotal, reposicoes.GetValueOrDefault(item.Id), alugadas.GetValueOrDefault(item.Id));
             if (quantidade > disponivel)
                 avisos.Add($"{item.Nome}: pediu {quantidade}, disponíveis {disponivel}.");
             if (!item.Ativo)

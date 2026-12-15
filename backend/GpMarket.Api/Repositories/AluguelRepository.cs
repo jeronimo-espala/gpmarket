@@ -23,6 +23,9 @@ public class AluguelRepository(AppDbContext db) : IAluguelRepository
             .Select(g => new { ItemId = g.Key, Quantidade = g.Sum(i => i.Quantidade) })
             .ToDictionaryAsync(x => x.ItemId, x => x.Quantidade);
 
+    public Task<Dictionary<Guid, int>> ReposicoesDesdeAsync(Guid barracaId, DateTime desdeUtc) =>
+        db.ReposicoesDesdeAsync(barracaId, desdeUtc);
+
     public Task<List<BarracaPreco>> ObterPrecosAsync(IEnumerable<Guid> ids)
     {
         var lista = ids.Distinct().ToList();

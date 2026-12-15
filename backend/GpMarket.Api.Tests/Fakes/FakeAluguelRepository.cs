@@ -39,6 +39,12 @@ public class FakeAluguelRepository : IAluguelRepository
                 && a.PagoEm == null && a.FinalizadoEm >= desde)
             .OrderByDescending(a => a.FinalizadoEm).ToList());
 
-    public Task<List<BarracaItem>> ListarItensAtivosComPrecosAsync(Guid barracaId) => throw new NotImplementedException();
+    public List<BarracaItem> ItensAtivos { get; } = [];
+    public Dictionary<Guid, int> Reposicoes { get; } = [];
+
+    public Task<List<BarracaItem>> ListarItensAtivosComPrecosAsync(Guid barracaId) => Task.FromResult(ItensAtivos.ToList());
+
+    public Task<Dictionary<Guid, int>> ReposicoesDesdeAsync(Guid barracaId, DateTime desdeUtc) =>
+        Task.FromResult(new Dictionary<Guid, int>(Reposicoes));
     public Task<List<Aluguel>> ListarAsync(Guid barracaId, StatusAluguel? status) => throw new NotImplementedException();
 }
