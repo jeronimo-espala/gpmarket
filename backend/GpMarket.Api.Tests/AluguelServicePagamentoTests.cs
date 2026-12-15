@@ -36,6 +36,27 @@ public class AluguelServicePagamentoTests
     }
 
     [Fact]
+    public async Task Encerrados_a_receber_lista_so_finalizados_sem_pagamento_dos_ultimos_7_dias()
+    {
+        Aluguel Novo(StatusAluguel status, DateTime? finalizadoEm, DateTime? pagoEm) => new()
+        {
+            Id = Guid.NewGuid(), BarracaId = barraca, Status = status, FinalizadoEm = finalizadoEm, PagoEm = pagoEm,
+            ValorTotal = 50m, PagarNoFim = true,
+        };
+        var recente = Novo(StatusAluguel.Finalizado, DateTime.UtcNow.AddDays(-1), null);
+        repo.Alugueis.Add(recente);
+        repo.Alugueis.Add(Novo(StatusAluguel.Finalizado, DateTime.UtcNow.AddDays(-8), null));
+        repo.Alugueis.Add(Novo(StatusAluguel.Finalizado, DateTime.UtcNow.AddDays(-1), DateTime.UtcNow));
+        repo.Alugueis.Add(Novo(StatusAluguel.Ativo, null, null));
+        repo.Alugueis.Add(Novo(StatusAluguel.Cancelado, DateTime.UtcNow.AddDays(-1), null));
+
+        var r = await Service.ListarEncerradosAReceberAsync(barraca);
+
+        Assert.True(r.Sucesso);
+        Assert.Equal(recente.Id, Assert.Single(r.Valor!).Id);
+    }
+
+    [Fact]
     public async Task Criar_sem_campos_de_pagamento_fica_para_o_fim()
     {
         var preco = NovoPreco();

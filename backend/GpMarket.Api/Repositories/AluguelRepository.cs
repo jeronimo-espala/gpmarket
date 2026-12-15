@@ -47,6 +47,14 @@ public class AluguelRepository(AppDbContext db) : IAluguelRepository
         return query.OrderByDescending(a => a.IniciadoEm).ToListAsync();
     }
 
+    public Task<List<Aluguel>> ListarEncerradosAReceberAsync(Guid barracaId, DateTime desde) =>
+        db.Alugueis.AsNoTracking()
+            .Include(a => a.Itens).ThenInclude(i => i.BarracaItem)
+            .Where(a => a.BarracaId == barracaId && a.Status == StatusAluguel.Finalizado
+                && a.PagoEm == null && a.FinalizadoEm >= desde)
+            .OrderByDescending(a => a.FinalizadoEm)
+            .ToListAsync();
+
     public Task<Aluguel?> ObterPorIdAsync(Guid id) =>
         db.Alugueis
             .Include(a => a.Itens).ThenInclude(i => i.BarracaItem)

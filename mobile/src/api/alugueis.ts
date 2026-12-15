@@ -73,6 +73,9 @@ export const alugueisApi = {
     request<Disponibilidade[]>(`/api/barracas/${barracaId}/disponibilidade`),
   listar: (barracaId: string, status?: StatusAluguel) =>
     request<Aluguel[]>(`/api/barracas/${barracaId}/alugueis${status ? `?status=${status}` : ''}`),
+  /** Encerrados nos últimos 7 dias que o dono ainda não confirmou como recebidos. */
+  encerradosAReceber: (barracaId: string) =>
+    request<Aluguel[]>(`/api/barracas/${barracaId}/alugueis/a-receber`),
   obter: (id: string) => request<Aluguel>(`/api/alugueis/${id}`),
   criar: (barracaId: string, dados: NovoAluguel) =>
     request<Aluguel>(`/api/barracas/${barracaId}/alugueis`, { method: 'POST', body: JSON.stringify(dados) }),

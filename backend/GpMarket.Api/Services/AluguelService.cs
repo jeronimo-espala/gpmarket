@@ -145,6 +145,16 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
         return Resultado<List<AluguelResponse>>.Ok(alugueis.Select(a => ToResponse(a)).ToList());
     }
 
+    /// <summary>Encerrados nos últimos 7 dias sem o "Recebi" do dono.</summary>
+    public async Task<Resultado<List<AluguelResponse>>> ListarEncerradosAReceberAsync(Guid barracaId)
+    {
+        if (!await repository.BarracaExisteAsync(barracaId))
+            return Resultado<List<AluguelResponse>>.Erro(TipoFalha.NaoEncontrado, "Barraca não encontrada.");
+
+        var alugueis = await repository.ListarEncerradosAReceberAsync(barracaId, DateTime.UtcNow.AddDays(-7));
+        return Resultado<List<AluguelResponse>>.Ok(alugueis.Select(a => ToResponse(a)).ToList());
+    }
+
     public async Task<AluguelResponse?> ObterAsync(Guid id)
     {
         var aluguel = await repository.ObterPorIdAsync(id);

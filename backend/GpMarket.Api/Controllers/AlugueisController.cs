@@ -21,6 +21,12 @@ public class AlugueisController(IAluguelService service) : ControllerBase
     public async Task<ActionResult<List<AluguelResponse>>> Listar(Guid barracaId, [FromQuery] string? status)
         => this.Responder(await service.ListarAsync(barracaId, status));
 
+    // Encerrados nos últimos 7 dias que o dono ainda não confirmou como recebidos.
+    [AcessoBarraca(OrigemBarraca.Barraca, "barracaId")]
+    [HttpGet("api/barracas/{barracaId:guid}/alugueis/a-receber")]
+    public async Task<ActionResult<List<AluguelResponse>>> ListarEncerradosAReceber(Guid barracaId)
+        => this.Responder(await service.ListarEncerradosAReceberAsync(barracaId));
+
     [AcessoBarraca(OrigemBarraca.Barraca, "barracaId")]
     [HttpPost("api/barracas/{barracaId:guid}/alugueis")]
     public async Task<ActionResult<AluguelResponse>> Criar(Guid barracaId, CriarAluguelRequest request)
