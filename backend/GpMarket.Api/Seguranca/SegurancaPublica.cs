@@ -8,7 +8,7 @@ namespace GpMarket.Api.Seguranca;
 
 /// <summary>
 /// Proteções da API, que fica aberta na internet pelo túnel: a página do QR (/a/{codigo}),
-/// os arquivos dela (/cliente), a página do admin (/admin) e todas as rotas de API (as do dono
+/// os arquivos dela (/cliente), as páginas do admin (/admin) e do dono (/painel) e todas as rotas de API (as do dono
 /// protegidas por login). Tudo, menos o Swagger, recebe cabeçalhos e erro genérico.
 ///
 /// - Limite de requisições por IP (rotas públicas e login) e por usuário (troca de senha): segura chute de códigos, robôs e spam de pedidos.
@@ -32,7 +32,7 @@ public static class SegurancaPublica
     private const int LoginsPorMinuto = 10;
     private const int TrocasDeSenhaPorMinuto = 5;
 
-    private static readonly string[] PrefixosPaginas = ["/a", "/cliente", "/admin"];
+    private static readonly string[] PrefixosPaginas = ["/a", "/cliente", "/admin", "/painel"];
 
     // Cabeçalhos que um proxy/túnel acrescenta. O app do dono fala direto com a API na rede local.
     private static readonly string[] CabecalhosDeProxy = ["X-Forwarded-For", "Forwarded", "CF-Connecting-IP", "X-Real-IP"];
@@ -48,7 +48,7 @@ public static class SegurancaPublica
     public static bool BloqueiaVindoDeFora(PathString caminho) =>
         caminho.StartsWithSegments("/swagger", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Páginas web (QR do cliente e admin): levam a CSP estrita de página.</summary>
+    /// <summary>Páginas web (QR do cliente, admin e painel do dono): levam a CSP estrita de página.</summary>
     public static bool EhPaginaWeb(PathString caminho) =>
         PrefixosPaginas.Any(p => caminho.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase));
 

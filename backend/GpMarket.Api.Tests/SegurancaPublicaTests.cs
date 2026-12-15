@@ -31,6 +31,8 @@ public class SegurancaPublicaTests
     [InlineData("/a/abc")]
     [InlineData("/cliente/app.js")]
     [InlineData("/admin")]
+    [InlineData("/painel")]
+    [InlineData("/painel/painel.js")]
     public void Paginas_recebem_csp_de_pagina(string caminho)
     {
         var p = new PathString(caminho);
