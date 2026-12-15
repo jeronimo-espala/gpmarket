@@ -12,10 +12,14 @@ public record BarracaItemResponse(
     Guid BarracaId,
     string Nome,
     int QuantidadeTotal,
+    int ReposicaoHoje,
     bool Ativo,
     DateTime CriadoEm,
     DateTime AtualizadoEm,
     List<BarracaPrecoResponse> Precos);
+
+/// <summary>Reposição do dia: positivo repõe, negativo retira. Nunca 0.</summary>
+public record ReposicaoRequest([Required, Range(-100000, 100000)] int? Quantidade);
 
 /// <param name="Modalidade">'hora', 'diaria' ou 'periodo'.</param>
 /// <param name="DuracaoHoras">Obrigatória em 'periodo'; vazia nas outras.</param>

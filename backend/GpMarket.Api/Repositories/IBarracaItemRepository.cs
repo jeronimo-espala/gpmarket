@@ -29,6 +29,11 @@ public interface IBarracaItemRepository
     Task AdicionarPrecoAsync(BarracaPreco preco);
     Task RemoverPrecoAsync(BarracaPreco preco);
 
+    /// <summary>Soma das reposições de cada item da barraca lançadas a partir de <paramref name="desdeUtc"/>.</summary>
+    Task<Dictionary<Guid, int>> ReposicoesDesdeAsync(Guid barracaId, DateTime desdeUtc);
+
+    Task AdicionarReposicaoAsync(BarracaItemReposicao reposicao);
+
     /// <summary>Salva alterações em entidades já rastreadas (vindas dos Obter...).</summary>
     Task SalvarAsync();
 }

@@ -48,6 +48,14 @@ public class BarracaItensController(IBarracaItemService service) : ControllerBas
         return resultado.Sucesso ? NoContent() : this.Responder(resultado).Result!;
     }
 
+    // ---------- Reposição do dia ----------
+
+    // POST api/itens/{id}/reposicoes  { "quantidade": 10 }  (negativo retira)
+    [AcessoBarraca(OrigemBarraca.Item, "id", soDono: true)]
+    [HttpPost("api/itens/{id:guid}/reposicoes")]
+    public async Task<ActionResult<BarracaItemResponse>> Repor(Guid id, ReposicaoRequest request)
+        => this.Responder(await service.RegistrarReposicaoAsync(id, User.UsuarioId(), request));
+
     // ---------- Preços ----------
 
     [AcessoBarraca(OrigemBarraca.Item, "itemId", soDono: true)]

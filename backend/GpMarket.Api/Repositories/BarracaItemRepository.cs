@@ -66,5 +66,14 @@ public class BarracaItemRepository(AppDbContext db) : IBarracaItemRepository
         await db.SaveChangesAsync();
     }
 
+    public Task<Dictionary<Guid, int>> ReposicoesDesdeAsync(Guid barracaId, DateTime desdeUtc) =>
+        db.ReposicoesDesdeAsync(barracaId, desdeUtc);
+
+    public async Task AdicionarReposicaoAsync(BarracaItemReposicao reposicao)
+    {
+        db.BarracaItemReposicoes.Add(reposicao);
+        await db.SaveChangesAsync();
+    }
+
     public Task SalvarAsync() => db.SaveChangesAsync();
 }

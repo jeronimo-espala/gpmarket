@@ -6,7 +6,7 @@ using GpMarket.Api.Repositories;
 namespace GpMarket.Api.Services;
 
 /// <summary>Cadastro dos itens que a barraca aluga (guarda-sol, cadeira...) e dos preços de cada um.</summary>
-public class BarracaItemService(IBarracaItemRepository repository) : IBarracaItemService
+public class BarracaItemService(IBarracaItemRepository repository, TimeProvider relogio) : IBarracaItemService
 {
     // ---------- Itens ----------
 
@@ -16,13 +16,15 @@ public class BarracaItemService(IBarracaItemRepository repository) : IBarracaIte
             return Resultado<List<BarracaItemResponse>>.Erro(TipoFalha.NaoEncontrado, "Barraca não encontrada.");
 
         var itens = await repository.ListarAsync(barracaId, apenasAtivos);
-        return Resultado<List<BarracaItemResponse>>.Ok(itens.Select(ToResponse).ToList());
+        var reposicoes = await ReposicoesDeHojeAsync(barracaId);
+        return Resultado<List<BarracaItemResponse>>.Ok(
+            itens.Select(i => ToResponse(i, reposicoes.GetValueOrDefault(i.Id))).ToList());
     }
 
     public async Task<BarracaItemResponse?> ObterAsync(Guid id)
     {
         var item = await repository.ObterPorIdAsync(id);
-        return item is null ? null : ToResponse(item);
+        return item is null ? null : ToResponse(item, await ReposicaoDeHojeAsync(item));
     }
 
     public async Task<Resultado<BarracaItemResponse>> CriarAsync(Guid barracaId, BarracaItemRequest request)
@@ -39,7 +41,7 @@ public class BarracaItemService(IBarracaItemRepository repository) : IBarracaIte
         Aplicar(item, request, nome, agora);
 
         await repository.AdicionarItemAsync(item);
-        return Resultado<BarracaItemResponse>.Ok(ToResponse(item));
+        return Resultado<BarracaItemResponse>.Ok(ToResponse(item, 0));
     }
 
     public async Task<Resultado<BarracaItemResponse>> AtualizarAsync(Guid id, BarracaItemRequest request)
@@ -54,7 +56,7 @@ public class BarracaItemService(IBarracaItemRepository repository) : IBarracaIte
 
         Aplicar(item, request, nome, DateTime.UtcNow);
         await repository.SalvarAsync();
-        return Resultado<BarracaItemResponse>.Ok(ToResponse(item));
+        return Resultado<BarracaItemResponse>.Ok(ToResponse(item, await ReposicaoDeHojeAsync(item)));
     }
 
     public async Task<Resultado<bool>> ExcluirAsync(Guid id)
@@ -70,6 +72,39 @@ public class BarracaItemService(IBarracaItemRepository repository) : IBarracaIte
         await repository.RemoverItemAsync(item);
         return Resultado<bool>.Ok(true);
     }
+
+    // ---------- Reposição do dia ----------
+
+    public async Task<Resultado<BarracaItemResponse>> RegistrarReposicaoAsync(Guid itemId, Guid usuarioId, ReposicaoRequest request)
+    {
+        var item = await repository.ObterPorIdAsync(itemId);
+        if (item is null)
+            return Resultado<BarracaItemResponse>.Erro(TipoFalha.NaoEncontrado, "Item não encontrado.");
+
+        var quantidade = request.Quantidade ?? 0;
+        if (quantidade == 0)
+            return Resultado<BarracaItemResponse>.Erro(TipoFalha.Invalido,
+                "Informe quantas unidades chegaram (ou use um número negativo para retirar).");
+
+        var reposicaoHoje = await ReposicaoDeHojeAsync(item);
+        var estoque = item.QuantidadeTotal + reposicaoHoje;
+        if (estoque + quantidade < 0)
+            return Resultado<BarracaItemResponse>.Erro(TipoFalha.Conflito,
+                $"Não dá para retirar {-quantidade}: o estoque de hoje de {item.Nome} é {estoque}.");
+
+        await repository.AdicionarReposicaoAsync(new BarracaItemReposicao
+        {
+            Id = Guid.NewGuid(), BarracaItemId = item.Id, Quantidade = quantidade,
+            CriadoPorId = usuarioId, CriadoEm = relogio.GetUtcNow().UtcDateTime,
+        });
+        return Resultado<BarracaItemResponse>.Ok(ToResponse(item, reposicaoHoje + quantidade));
+    }
+
+    private Task<Dictionary<Guid, int>> ReposicoesDeHojeAsync(Guid barracaId) =>
+        repository.ReposicoesDesdeAsync(barracaId, EstoqueDoDia.InicioDeHojeUtc(relogio.GetUtcNow().UtcDateTime));
+
+    private async Task<int> ReposicaoDeHojeAsync(BarracaItem item) =>
+        (await ReposicoesDeHojeAsync(item.BarracaId)).GetValueOrDefault(item.Id);
 
     // ---------- Preços ----------
 
@@ -168,8 +203,8 @@ public class BarracaItemService(IBarracaItemRepository repository) : IBarracaIte
         p.AtualizadoEm = agora;
     }
 
-    private static BarracaItemResponse ToResponse(BarracaItem i) => new(
-        i.Id, i.BarracaId, i.Nome, i.QuantidadeTotal, i.Ativo, i.CriadoEm, i.AtualizadoEm,
+    private static BarracaItemResponse ToResponse(BarracaItem i, int reposicaoHoje) => new(
+        i.Id, i.BarracaId, i.Nome, i.QuantidadeTotal, reposicaoHoje, i.Ativo, i.CriadoEm, i.AtualizadoEm,
         i.Precos
             .OrderBy(p => p.Modalidade).ThenBy(p => p.DuracaoHoras)
             .Select(ToResponse).ToList());
