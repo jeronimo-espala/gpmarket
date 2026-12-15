@@ -7,6 +7,7 @@ import { Aviso } from '../../../components/Aviso';
 import { resumoItens } from '../../../features/aluguel/FichaAluguel';
 import { useBarraca } from '../../../features/barraca/BarracaContext';
 import { reais } from '../../../lib/formato';
+import { aReceber, nomeForma } from '../../../lib/pagamento';
 import { duracao } from '../../../lib/tempo';
 import { colors, fonts, size, space, toque } from '../../../theme';
 import { usePuxarParaAtualizar } from '../../../lib/usePuxarParaAtualizar';
@@ -92,6 +93,8 @@ export default function Historico() {
       )}
       renderItem={({ item, index, section }) => {
         const cancelado = item.status === 'cancelado';
+        const falta = aReceber(item);
+        const forma = !cancelado && item.formaPagamento ? nomeForma(item.formaPagamento) : null;
         const tempo = duracao(new Date(item.finalizadoEm!).getTime() - new Date(item.iniciadoEm).getTime());
         return (
           <Pressable
@@ -104,7 +107,7 @@ export default function Historico() {
               index === section.data.length - 1 && styles.ultima,
             ]}
             accessibilityRole="button"
-            accessibilityLabel={`${item.clienteNome ?? 'Cliente sem nome'}, ${hm(item.iniciadoEm)} às ${hm(item.finalizadoEm!)}, ${cancelado ? 'cancelado' : reais(item.valorTotal ?? 0)}`}
+            accessibilityLabel={`${item.clienteNome ?? 'Cliente sem nome'}, ${hm(item.iniciadoEm)} às ${hm(item.finalizadoEm!)}, ${cancelado ? 'cancelado' : reais(item.valorTotal ?? 0)}${falta ? ', a receber' : forma ? `, ${forma}` : ''}`}
           >
             <View style={{ flex: 1 }}>
               <Text style={styles.horas}>
@@ -119,7 +122,14 @@ export default function Historico() {
             {cancelado ? (
               <Text style={styles.cancelado}>Cancelado</Text>
             ) : (
-              <Text style={styles.valor}>{reais(item.valorTotal ?? 0)}</Text>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={styles.valor}>{reais(item.valorTotal ?? 0)}</Text>
+                {falta ? (
+                  <Text style={styles.aReceber}>A receber</Text>
+                ) : (
+                  forma && <Text style={styles.forma}>{forma}</Text>
+                )}
+              </View>
             )}
           </Pressable>
         );
@@ -161,6 +171,8 @@ const styles = StyleSheet.create({
     fontSize: size.pequeno,
     color: colors.sinal,
   },
+  aReceber: { fontFamily: fonts.textoForte, fontSize: size.pequeno, color: colors.sinal },
+  forma: { fontFamily: fonts.textoMedio, fontSize: size.pequeno, color: colors.tintaSuave },
   vazio: { paddingTop: space.lg, paddingHorizontal: space.xs, maxWidth: 360 },
   vazioTitulo: { fontFamily: fonts.titulo, fontSize: size.titulo, color: colors.tinta, marginBottom: space.sm },
   vazioTexto: { fontFamily: fonts.texto, fontSize: size.corpo + 1, lineHeight: 25, color: colors.tinta },
