@@ -8,6 +8,8 @@ import { Aviso } from '../../../components/Aviso';
 import { Botao } from '../../../components/Botao';
 import { useBarraca } from '../../../features/barraca/BarracaContext';
 import { ItemFolha } from '../../../features/tabela/ItemFolha';
+import { ReposicaoFolha } from '../../../features/tabela/ReposicaoFolha';
+import { textoEstoqueHoje } from '../../../lib/estoque';
 import { AlvoPreco, PrecoFolha } from '../../../features/tabela/PrecoFolha';
 import { nomeModalidade, reais } from '../../../lib/formato';
 import { colors, fonts, size, space, toque } from '../../../theme';
@@ -32,6 +34,7 @@ export default function Tabela() {
   const [erro, setErro] = useState<string | null>(null);
   const [itemAberto, setItemAberto] = useState<Item | null | undefined>(undefined);
   const [precoAberto, setPrecoAberto] = useState<AlvoPreco>(undefined);
+  const [reposicaoAberta, setReposicaoAberta] = useState<Item | undefined>(undefined);
 
   const carregar = useCallback(async () => {
     setErro(null);
@@ -52,6 +55,7 @@ export default function Tabela() {
   const aposSalvar = () => {
     setItemAberto(undefined);
     setPrecoAberto(undefined);
+    setReposicaoAberta(undefined);
     carregar();
   };
 
@@ -87,6 +91,7 @@ export default function Tabela() {
                   onEditar={() => setItemAberto(item)}
                   onEditarPreco={(preco) => setPrecoAberto({ item, preco })}
                   onNovoPreco={() => setPrecoAberto({ item })}
+                  onRepor={() => setReposicaoAberta(item)}
                 />
               ))}
             </View>
@@ -103,6 +108,7 @@ export default function Tabela() {
 
       <ItemFolha barracaId={barraca.id} item={itemAberto} onFechar={() => setItemAberto(undefined)} onSalvo={aposSalvar} />
       <PrecoFolha alvo={precoAberto} onFechar={() => setPrecoAberto(undefined)} onSalvo={aposSalvar} />
+      <ReposicaoFolha item={reposicaoAberta} onFechar={() => setReposicaoAberta(undefined)} onSalvo={aposSalvar} />
     </View>
   );
 }
@@ -114,10 +120,12 @@ type LinhaItemProps = {
   onEditar: () => void;
   onEditarPreco: (p: Preco) => void;
   onNovoPreco: () => void;
+  onRepor: () => void;
 };
 
-function LinhaItem({ item, primeiro, somenteLeitura, onEditar, onEditarPreco, onNovoPreco }: LinhaItemProps) {
+function LinhaItem({ item, primeiro, somenteLeitura, onEditar, onEditarPreco, onNovoPreco, onRepor }: LinhaItemProps) {
   const precos = ordenarPrecos(item.precos);
+  const estoqueHoje = textoEstoqueHoje(item.quantidadeTotal, item.reposicaoHoje);
   const semPrecoAtivo = item.ativo && !precos.some((p) => p.ativo);
 
   return (
@@ -128,7 +136,7 @@ function LinhaItem({ item, primeiro, somenteLeitura, onEditar, onEditarPreco, on
         android_ripple={{ color: 'rgba(255,255,255,0.12)' }}
         style={styles.itemCabeca}
         accessibilityRole={somenteLeitura ? 'text' : 'button'}
-        accessibilityLabel={`${item.nome}, ${item.quantidadeTotal} unidades${item.ativo ? '' : ', desativado'}`}
+        accessibilityLabel={`${item.nome}, ${item.quantidadeTotal} unidades${estoqueHoje ? `, ${estoqueHoje}` : ''}${item.ativo ? '' : ', desativado'}`}
         accessibilityHint={somenteLeitura ? undefined : 'Editar item'}
       >
         <Text style={[styles.itemNome, !item.ativo && styles.itemNomeInativo]} numberOfLines={2}>
@@ -136,6 +144,11 @@ function LinhaItem({ item, primeiro, somenteLeitura, onEditar, onEditarPreco, on
         </Text>
         <Text style={[styles.itemQtd, !item.ativo && styles.apagado]}>{item.quantidadeTotal} un.</Text>
       </Pressable>
+      {estoqueHoje && (
+        <Text style={styles.estoqueHoje} importantForAccessibility="no">
+          {estoqueHoje}
+        </Text>
+      )}
       {!item.ativo && <Text style={styles.nota}>Desativado: não aparece nos novos aluguéis.</Text>}
 
       {precos.map((p) => (
@@ -172,6 +185,19 @@ function LinhaItem({ item, primeiro, somenteLeitura, onEditar, onEditarPreco, on
         <MaterialCommunityIcons name="plus" size={20} color={colors.lona} />
         <Text style={styles.novoPrecoTexto}>Adicionar preço</Text>
       </Pressable>
+      )}
+
+      {!somenteLeitura && item.ativo && (
+        <Pressable
+          onPress={onRepor}
+          style={styles.novoPreco}
+          android_ripple={{ color: 'rgba(255,255,255,0.12)' }}
+          accessibilityRole="button"
+          accessibilityLabel={`Repor ${item.nome} só para hoje`}
+        >
+          <MaterialCommunityIcons name="package-variant-plus" size={20} color={colors.lona} />
+          <Text style={styles.novoPrecoTexto}>Repor hoje</Text>
+        </Pressable>
       )}
     </View>
   );
@@ -222,6 +248,7 @@ const styles = StyleSheet.create({
   apagado: { opacity: 0.45 },
   riscado: { textDecorationLine: 'line-through' },
   nota: { fontFamily: fonts.texto, fontSize: size.pequeno, color: papelSuave, marginBottom: 4 },
+  estoqueHoje: { fontFamily: fonts.textoMedio, fontSize: size.pequeno, color: colors.lona, marginBottom: 4 },
 
   novoPreco: {
     flexDirection: 'row',

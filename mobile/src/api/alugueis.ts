@@ -53,6 +53,7 @@ export type Disponibilidade = {
   barracaItemId: string;
   nome: string;
   quantidadeTotal: number;
+  reposicaoHoje: number;
   quantidadeAlugada: number;
   quantidadeDisponivel: number;
   precos: OpcaoPreco[];
