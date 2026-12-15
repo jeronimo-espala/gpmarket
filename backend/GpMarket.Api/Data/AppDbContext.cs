@@ -34,6 +34,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasConversion(new EnumTextoConverter<TipoChavePix>(EnumTextos.TipoChavePix));
             e.Property(b => b.PixChave).HasColumnName("pix_chave").HasMaxLength(77);
             e.Property(b => b.Ativa).HasColumnName("ativa").HasDefaultValue(true);
+            e.Property(b => b.LocalizacaoCliente).HasColumnName("localizacao_cliente").HasDefaultValue(false);
             e.Property(b => b.CriadoEm).HasColumnName("criado_em");
             e.Property(b => b.AtualizadoEm).HasColumnName("atualizado_em");
             e.Property(b => b.DonoId).HasColumnName("dono_id");

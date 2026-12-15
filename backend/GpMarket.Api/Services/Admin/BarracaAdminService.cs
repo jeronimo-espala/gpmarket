@@ -27,6 +27,7 @@ public class BarracaAdminService(
         if (erro is not null) return Resultado<BarracaAdminResponse>.Erro(TipoFalha.Invalido, erro);
 
         BarracaService.Aplicar(barraca, r.Barraca, agora);
+        barraca.LocalizacaoCliente = r.LocalizacaoCliente ?? false;
         await repo.AdicionarAsync(barraca);
         return Resultado<BarracaAdminResponse>.Ok(ToResponse(barraca));
     }
@@ -44,6 +45,7 @@ public class BarracaAdminService(
         if (erro is not null) return Resultado<BarracaAdminResponse>.Erro(TipoFalha.Invalido, erro);
 
         BarracaService.Aplicar(barraca, r.Barraca, agora);
+        if (r.LocalizacaoCliente is { } localizacao) barraca.LocalizacaoCliente = localizacao;
         await repo.SalvarAsync();
 
         // Quem saiu da barraca deixa de receber os avisos dela.
@@ -98,7 +100,7 @@ public class BarracaAdminService(
     private static BarracaAdminResponse ToResponse(Barraca b) => new(
         b.Id, b.Nome, b.Descricao, b.Telefone, b.Praia, b.Cidade, b.Estado, b.Latitude, b.Longitude,
         b.PixTipoChave is { } tipo ? EnumTextos.TipoChavePix[tipo] : null, b.PixChave,
-        b.Ativa, b.CriadoEm, b.AtualizadoEm,
+        b.Ativa, b.LocalizacaoCliente, b.CriadoEm, b.AtualizadoEm,
         Resumo(b.Dono!),
         b.Ajudantes.Where(a => a.Usuario is not null).Select(a => Resumo(a.Usuario!)).OrderBy(a => a.Nome).ToList());
 }

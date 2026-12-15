@@ -16,6 +16,7 @@ public record BarracaResponse(
     string? PixTipoChave,
     string? PixChave,
     bool Ativa,
+    bool LocalizacaoCliente,
     DateTime CriadoEm,
     DateTime AtualizadoEm,
     string MeuPapel);

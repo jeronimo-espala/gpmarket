@@ -17,6 +17,8 @@ public class Barraca
     public TipoChavePix? PixTipoChave { get; set; }
     public string? PixChave { get; set; } // já normalizada para o tipo (ver Services/ChavePix.cs)
     public bool Ativa { get; set; } = true;
+    /// <summary>Se o cliente envia a localização pelo link do aluguel. Só o admin muda.</summary>
+    public bool LocalizacaoCliente { get; set; }
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }
     public Guid DonoId { get; set; }

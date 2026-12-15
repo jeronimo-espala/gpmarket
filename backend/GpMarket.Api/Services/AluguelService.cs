@@ -275,7 +275,7 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
 
         return Resultado<AluguelPublicoResponse>.Ok(new AluguelPublicoResponse(
             aluguel.Barraca!.Nome, aluguel.Barraca.Praia, EnumTextos.StatusAluguel[aluguel.Status],
-            aluguel.Latitude is not null, aluguel.EncerramentoSolicitadoEm, itens));
+            aluguel.Barraca.LocalizacaoCliente, aluguel.Latitude is not null, aluguel.EncerramentoSolicitadoEm, itens));
     }
 
     public async Task<Resultado<bool>> RegistrarLocalizacaoAsync(string codigoAcesso, LocalizacaoRequest request)
@@ -283,6 +283,8 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
         var (aluguel, falha) = await ObterAtivoPorCodigoAsync(codigoAcesso);
         if (aluguel is null)
             return Resultado<bool>.Erro(falha!.Value.Tipo, falha.Value.Mensagem);
+        if (!aluguel.Barraca!.LocalizacaoCliente)
+            return Resultado<bool>.Erro(TipoFalha.Conflito, "Esta barraca não usa a localização do cliente.");
 
         var agora = DateTime.UtcNow;
         aluguel.Latitude = request.Latitude;

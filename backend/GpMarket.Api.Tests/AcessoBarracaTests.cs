@@ -195,6 +195,22 @@ public class AcessoBarracaTests
         Assert.Equal(dono, b.DonoId);
     }
 
+    [Fact]
+    public async Task Atualizar_pelo_dono_nao_muda_localizacao_cliente()
+    {
+        var repo = new FakeBarracaRepository();
+        var b = Nova("A", Guid.NewGuid());
+        b.LocalizacaoCliente = true;
+        repo.Barracas.Add(b);
+
+        var r = await new BarracaService(repo).AtualizarAsync(b.Id,
+            new Api.Dtos.BarracaRequest("Novo nome", null, null, "Praia", "Cidade", "SP", null, null, null, null),
+            PapelNaBarraca.Dono);
+
+        Assert.True(b.LocalizacaoCliente);
+        Assert.True(r!.LocalizacaoCliente);
+    }
+
     private static Barraca Nova(string nome, Guid donoId) => new()
     {
         Id = Guid.NewGuid(), Nome = nome, Praia = "P", Cidade = "C", Estado = "SP",

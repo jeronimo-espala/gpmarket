@@ -53,6 +53,6 @@ public class BarracaService(IBarracaRepository repository) : IBarracaService
         b.Id, b.Nome, b.Descricao, b.Telefone, b.Praia, b.Cidade, b.Estado,
         b.Latitude, b.Longitude,
         b.PixTipoChave is { } tipo ? EnumTextos.TipoChavePix[tipo] : null, b.PixChave,
-        b.Ativa, b.CriadoEm, b.AtualizadoEm,
+        b.Ativa, b.LocalizacaoCliente, b.CriadoEm, b.AtualizadoEm,
         papel == PapelNaBarraca.Dono ? "dono" : "ajudante");
 }

@@ -90,6 +90,7 @@ public record AluguelPublicoResponse(
     string BarracaNome,
     string Praia,
     string Status,
+    bool LocalizacaoAtiva,
     bool LocalizacaoEnviada,
     DateTime? EncerramentoSolicitadoEm,
     List<AluguelPublicoItemResponse> Itens);
