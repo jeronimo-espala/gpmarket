@@ -243,10 +243,11 @@ async function listaBarracas(conteudo, mensagem) {
   await carregar(conteudo, async () => {
     const lista = await api('GET', '/api/admin/barracas');
     if (!lista.length) { conteudo.append(el('p', { classe: 'vazio', texto: 'Nenhuma barraca cadastrada.' })); return; }
-    conteudo.append(tabela(['Barraca', 'Local', 'Dono', 'Ajudantes', 'Ativa', ''], lista.map((b) => el('tr', null,
+    conteudo.append(tabela(['Barraca', 'Local', 'Dono', 'Ajudantes', 'Ativa', 'Localização', ''], lista.map((b) => el('tr', null,
       el('td', { texto: b.nome }), el('td', { texto: b.praia + ' · ' + b.cidade + '/' + b.estado }),
       el('td', { texto: b.dono.nome }), el('td', { texto: b.ajudantes.map((a) => a.nome).join(', ') }),
       el('td', { texto: b.ativa ? '✓' : 'não' }),
+      el('td', { texto: b.localizacaoCliente ? '✓' : 'não' }),
       el('td', { classe: 'acoes' },
         el('button', { type: 'button', classe: 'secundario', texto: 'editar', aoClicar: () => formBarraca(conteudo, b) }),
         el('button', { type: 'button', classe: 'secundario', texto: 'excluir', aoClicar: () => excluirBarraca(conteudo, b) }))))));
@@ -283,6 +284,8 @@ async function formBarraca(conteudo, b) {
   const pixChave = entrada('b-pix-chave', b?.pixChave, 'text');
   const ativa = el('input', { id: 'b-ativa', type: 'checkbox' });
   ativa.checked = b ? b.ativa : true;
+  const localizacao = el('input', { id: 'b-localizacao', type: 'checkbox' });
+  localizacao.checked = b ? b.localizacaoCliente : false;
   const dono = el('select', { id: 'b-dono', required: true }, el('option', { value: '', texto: 'Escolha o dono' }), donos.map((d) => el('option', { value: d.id, texto: d.nome + ' (' + d.usuario + ')' })));
   dono.value = b?.dono.id || '';
   const marcas = ajudantes.map((a) => {
@@ -306,6 +309,7 @@ async function formBarraca(conteudo, b) {
         },
         donoId: dono.value || null,
         ajudanteIds: marcas.filter((m) => m.c.checked).map((m) => m.c.value),
+        localizacaoCliente: localizacao.checked,
       };
       try {
         if (b) await api('PUT', '/api/admin/barracas/' + b.id, corpo);
@@ -319,6 +323,7 @@ async function formBarraca(conteudo, b) {
   campo('Praia', praia), campo('Cidade', cidade), campo('Estado (UF)', estado),
   campo('Tipo da chave Pix', pixTipo), campo('Chave Pix', pixChave, 'Preencha o tipo e a chave juntos, ou deixe os dois vazios.'),
   el('label', { classe: 'marca' }, ativa, 'Ativa'),
+  el('label', { classe: 'marca' }, localizacao, 'Localização do cliente'),
   campo('Dono', dono),
   el('h3', { texto: 'Ajudantes' }),
   marcas.length ? el('div', { classe: 'lista-marcas' }, marcas.map((m) => m.rotulo)) : el('p', { classe: 'vazio', texto: 'Nenhum ajudante ativo cadastrado.' }),
