@@ -295,9 +295,179 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- aba Financeiro ----------
+/** Soma meses numa data "AAAA-MM-DD" e devolve o dia 1 desse mês. */
+function primeiroDoMes(iso, deslocamentoMeses) {
+  const [a, m] = iso.split('-').map(Number);
+  const d = new Date(Date.UTC(a, m - 1 + deslocamentoMeses, 1));
+  return d.toISOString().slice(0, 10);
+}
+function ultimoDoMes(iso) {
+  const [a, m] = iso.split('-').map(Number);
+  return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10);
+}
+
+const PERIODOS = [
+  ['hoje', 'Hoje', () => [diaIso(), diaIso()]],
+  ['7', '7 dias', () => [diaIso(-6), diaIso()]],
+  ['30', '30 dias', () => [diaIso(-29), diaIso()]],
+  ['mes', 'Este mês', () => [primeiroDoMes(diaIso(), 0), diaIso()]],
+  ['mes-passado', 'Mês passado', () => { const ini = primeiroDoMes(diaIso(), -1); return [ini, ultimoDoMes(ini)]; }],
+];
+let periodoFin = { id: '30', de: null, ate: null };
+
 function abaFinanceiro(conteudo) {
   aoVoltarParaAba = null;
-  conteudo.append(el('p', { classe: 'vazio', texto: 'Em breve.' }));
+  const barraca = barracaAtual();
+  const corpo = el('div');
+  const campoDe = el('input', { type: 'date', id: 'fin-de', 'aria-label': 'De' });
+  const campoAte = el('input', { type: 'date', id: 'fin-ate', 'aria-label': 'Até' });
+  const botoes = PERIODOS.map(([id, texto]) => el('button', { type: 'button', texto, 'data-periodo': id, aoClicar: () => escolher(id) }));
+  const livre = el('form', { aoEnviar: (ev) => { ev.preventDefault(); periodoFin = { id: 'livre', de: campoDe.value, ate: campoAte.value }; carregar(); } },
+    campoDe, el('span', { texto: 'até' }), campoAte, el('button', { type: 'submit', classe: 'secundario', texto: 'Aplicar' }));
+  const baixar = el('button', { type: 'button', classe: 'secundario', texto: 'Baixar CSV', aoClicar: () => baixarCsv() });
+  conteudo.append(el('div', { classe: 'periodos' }, botoes, livre, baixar), corpo);
+
+  function intervalo() {
+    if (periodoFin.id === 'livre') return [periodoFin.de, periodoFin.ate];
+    return PERIODOS.find(([id]) => id === periodoFin.id)[2]();
+  }
+  function consulta() {
+    const [de, ate] = intervalo();
+    const q = new URLSearchParams();
+    if (de) q.set('de', de);
+    if (ate) q.set('ate', ate);
+    return q.toString() ? '?' + q : '';
+  }
+  function escolher(id) { periodoFin = { id, de: null, ate: null }; carregar(); }
+
+  async function carregar() {
+    for (const b of botoes) b.classList.toggle('ativa', b.dataset.periodo === periodoFin.id);
+    const [de, ate] = intervalo();
+    campoDe.value = de || '';
+    campoAte.value = ate || '';
+    limpar(corpo);
+    try {
+      const f = await api('GET', '/api/painel/barracas/' + barraca.id + '/financeiro' + consulta());
+      if (barracaAtual().id !== barraca.id || abaAtual !== 'financeiro') return; // trocou no meio
+      desenhar(f);
+    } catch (e) {
+      if (token()) corpo.append(aviso(e.mensagens || [e.message]));
+    }
+  }
+
+  function desenhar(f) {
+    const t = f.total;
+    corpo.append(
+      el('div', { classe: 'cartoes' },
+        cartao('Recebido', reais(t.recebido), dataCurta(f.de) + ' a ' + dataCurta(f.ate)),
+        cartao('Aluguéis', String(t.alugueis), 'finalizados'),
+        cartao('Ticket médio', reais(t.ticketMedio)),
+        cartao('Descontos', reais(t.descontos), 'abaixo da tabela'),
+        cartao('Cancelados', String(t.cancelados))),
+      graficoPorDia(f.porDia),
+      el('div', { classe: 'grade-tabelas' },
+        el('section', null, el('h3', { texto: 'Por item' }),
+          tabela([['Item'], ['Unidades', 'num'], ['Recebido', 'num']],
+            f.porItem.map((i) => el('tr', null, el('td', { texto: i.nome }), el('td', { classe: 'num', texto: String(i.unidades) }), el('td', { classe: 'num', texto: reais(i.recebido) }))),
+            'Nenhum aluguel finalizado no período.')),
+        el('section', null, el('h3', { texto: 'Por modalidade' }),
+          tabela([['Modalidade'], ['Recebido', 'num']],
+            f.porModalidade.map((m) => el('tr', null, el('td', { texto: NOMES_MODALIDADE[m.modalidade] || m.modalidade }), el('td', { classe: 'num', texto: reais(m.recebido) }))),
+            'Nenhum aluguel finalizado no período.'))),
+      el('section', null, el('h3', { texto: 'Por ajudante' }),
+        tabela([['Pessoa'], ['Papel'], ['Alugou', 'num'], ['Recebeu', 'num'], ['Cancelou', 'num']],
+          f.porAjudante.map((p) => el('tr', { classe: p.usuarioId ? '' : 'cancelado' },
+            el('td', { texto: p.nome }), el('td', { texto: p.papel || '—' }),
+            el('td', { classe: 'num', texto: String(p.alugou) }), el('td', { classe: 'num', texto: reais(p.recebeu) }),
+            el('td', { classe: 'num', texto: String(p.cancelou) }))),
+          'Nenhum aluguel encerrado no período.')));
+  }
+
+  async function baixarCsv() {
+    baixar.disabled = true;
+    try {
+      const resp = await fetch('/api/painel/barracas/' + barraca.id + '/financeiro.csv' + consulta(), { headers: { Authorization: 'Bearer ' + token() } });
+      if (resp.status === 401) { sair(); return; }
+      if (!resp.ok) {
+        let dados = null;
+        try { dados = await resp.json(); } catch { /* sem corpo */ }
+        throw new ErroApi(mensagensDeErro(dados, resp.status));
+      }
+      const nome = /filename=([^;]+)/.exec(resp.headers.get('Content-Disposition') || '')?.[1] || 'financeiro.csv';
+      const url = URL.createObjectURL(await resp.blob());
+      const a = el('a', { href: url, download: nome.replace(/"/g, '') });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      corpo.prepend(aviso(e.mensagens || [e.message] || ['Não foi possível baixar.']));
+    } finally {
+      baixar.disabled = false;
+    }
+  }
+
+  carregar();
+}
+
+// Barras de recebido por dia, em SVG feito à mão (a CSP não deixa carregar biblioteca de fora).
+const SVG = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs, ...filhos) {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+  for (const f of filhos) if (f != null) e.append(f);
+  return e;
+}
+
+function graficoPorDia(dias) {
+  const L = 1000, A = 220, esq = 64, topo = 12, base = 28;
+  const larguraPlot = L - esq - 8, alturaPlot = A - topo - base;
+  const max = Math.max(0, ...dias.map((d) => d.recebido));
+  const total = dias.reduce((s, d) => s + d.recebido, 0);
+  const passo = larguraPlot / Math.max(1, dias.length);
+  const vao = Math.min(2, passo * 0.2); // 2px entre barras (menos quando são muitas)
+  const largura = Math.max(1, passo - vao);
+  const raio = Math.min(4, largura / 2);
+  const cadaRotulo = Math.max(1, Math.ceil(dias.length / 10));
+  const y0 = topo + alturaPlot;
+
+  const grafico = svg('svg', { viewBox: `0 0 ${L} ${A}`, role: 'img',
+    'aria-label': `Recebido por dia, de ${dataCurta(dias[0].data)} a ${dataCurta(dias[dias.length - 1].data)}: total ${reais(total)}, maior dia ${reais(max)}.` });
+  grafico.append(
+    svg('line', { class: 'eixo', x1: esq, x2: L - 8, y1: y0, y2: y0 }),
+    svg('text', { class: 'rotulo-eixo', x: esq - 8, y: y0 + 4, 'text-anchor': 'end' }, document.createTextNode(reais(0))));
+  if (max > 0) {
+    grafico.append(
+      svg('line', { class: 'eixo', x1: esq, x2: L - 8, y1: topo, y2: topo, 'stroke-dasharray': '3 4' }),
+      svg('text', { class: 'rotulo-eixo', x: esq - 8, y: topo + 4, 'text-anchor': 'end' }, document.createTextNode(reais(max))));
+  }
+
+  const dica = el('div', { classe: 'dica-grafico', hidden: true });
+  dias.forEach((d, i) => {
+    const x = esq + i * passo + vao / 2;
+    const h = max > 0 ? (d.recebido / max) * alturaPlot : 0;
+    const texto = dataCurta(d.data) + ' — ' + reais(d.recebido) + (d.alugueis ? ' (' + d.alugueis + (d.alugueis === 1 ? ' aluguel)' : ' aluguéis)') : '');
+    // Topo arredondado (4px), base reta apoiada no eixo.
+    const r = Math.min(raio, h);
+    const barra = h > 0
+      ? svg('path', { class: 'barra', d: `M${x},${y0} V${y0 - h + r} Q${x},${y0 - h} ${x + r},${y0 - h} H${x + largura - r} Q${x + largura},${y0 - h} ${x + largura},${y0 - h + r} V${y0} Z` })
+      : null;
+    const alvo = svg('rect', { class: 'barra-alvo', x: x - vao / 2, y: topo, width: passo, height: alturaPlot });
+    const g = svg('g', { class: 'dia' }, svg('title', null, document.createTextNode(texto)), alvo, barra);
+    g.addEventListener('mousemove', (ev) => {
+      dica.textContent = texto;
+      dica.hidden = false;
+      dica.style.left = Math.min(ev.clientX + 12, window.innerWidth - dica.offsetWidth - 8) + 'px';
+      dica.style.top = (ev.clientY - 36) + 'px';
+    });
+    g.addEventListener('mouseleave', () => { dica.hidden = true; });
+    grafico.append(g);
+    if (i % cadaRotulo === 0) {
+      grafico.append(svg('text', { class: 'rotulo-eixo', x: x + largura / 2, y: A - 8, 'text-anchor': 'middle' }, document.createTextNode(dataCurta(d.data))));
+    }
+  });
+
+  return el('div', { classe: 'grafico' }, el('h3', { texto: 'Recebido por dia' }), grafico, dica);
 }
 
 if (token()) iniciar(); else telaLogin();
