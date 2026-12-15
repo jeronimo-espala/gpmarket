@@ -167,6 +167,35 @@ public class AluguelServicePagamentoTests
     }
 
     [Fact]
+    public async Task Finalizar_no_fim_ja_recebido_mantem_valor_total()
+    {
+        var id = await CriarId(true);
+        var antes = Buscar(id);
+        antes.ValorTotal = 55m;
+        antes.FormaPagamento = FormaPagamento.Dinheiro;
+        antes.PagoEm = DateTime.UtcNow;
+
+        var r = await Service.FinalizarAsync(id, usuario, new FinalizarAluguelRequest(999m));
+
+        Assert.True(r.Sucesso);
+        Assert.Equal(55m, Buscar(id).ValorTotal);
+    }
+
+    [Fact]
+    public async Task Finalizar_recebido_sem_forma_no_pedido_usa_a_da_criacao()
+    {
+        var id = await CriarId(true, "cartao");
+
+        var r = await Service.FinalizarAsync(id, usuario, new FinalizarAluguelRequest(70m, null, true));
+
+        Assert.True(r.Sucesso);
+        var a = Buscar(id);
+        Assert.Equal(FormaPagamento.Cartao, a.FormaPagamento);
+        Assert.NotNull(a.PagoEm);
+        Assert.Equal(70m, a.ValorTotal);
+    }
+
+    [Fact]
     public async Task Finalizar_recebido_sem_forma_e_invalido()
     {
         var id = await CriarId(true);

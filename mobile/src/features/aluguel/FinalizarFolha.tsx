@@ -8,7 +8,7 @@ import { Campo } from '../../components/Campo';
 import { Escolha } from '../../components/Escolha';
 import { Folha } from '../../components/Folha';
 import { lerValor, reais, valorParaCampo } from '../../lib/formato';
-import { FORMAS, nomeForma } from '../../lib/pagamento';
+import { FORMAS, comoPagou, nomeForma } from '../../lib/pagamento';
 import { duracao, fimDaCobranca, valorAte } from '../../lib/tempo';
 import { colors, fonts, size, space } from '../../theme';
 
@@ -115,7 +115,7 @@ export function FinalizarFolha({ aluguel, visivel, onFechar, onFinalizado }: Pro
         <>
           <Text style={styles.pago}>
             Já pago {reais(aluguel.valorTotal ?? 0)}
-            {aluguel.formaPagamento ? ` ${nomeForma(aluguel.formaPagamento)}` : ''}
+            {aluguel.formaPagamento ? ` ${comoPagou(aluguel.formaPagamento)}` : ''}
           </Text>
           {aluguel.valorTotal !== null && calculado > aluguel.valorTotal && (
             <Text style={styles.nota}>Pela tabela daria {reais(calculado)}.</Text>

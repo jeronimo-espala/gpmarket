@@ -200,7 +200,7 @@ export default function PixAluguel() {
             <Botao titulo="Ainda não caiu" variante="contorno" onPress={seguirAdiante} desabilitado={confirmando} />
           </>
         ) : (
-          <Botao titulo="Pronto" variante="escuro" onPress={() => router.back()} />
+          <Botao titulo="Pronto" variante="escuro" onPress={seguirAdiante} />
         )}
       </View>
     </View>

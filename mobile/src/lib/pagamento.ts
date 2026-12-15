@@ -14,6 +14,10 @@ export function nomeForma(f: FormaPagamento): string {
 /** Como o dono fala: "no Pix", "em dinheiro", "no cartão". */
 const COMO: Record<FormaPagamento, string> = { pix: 'no Pix', dinheiro: 'em dinheiro', cartao: 'no cartão' };
 
+export function comoPagou(f: FormaPagamento): string {
+  return COMO[f];
+}
+
 /** Primeiro bloco cobrado: Σ valor unitário × quantidade. */
 export function valorPrimeiroBloco(linhas: { valor: number; quantidade: number }[]): number {
   return linhas.reduce((soma, l) => soma + l.valor * l.quantidade, 0);

@@ -13,7 +13,7 @@ import { IconeAcao, Tela } from '../../../components/Tela';
 import { FinalizarFolha } from '../../../features/aluguel/FinalizarFolha';
 import { MapaAteCliente } from '../../../features/aluguel/MapaAteCliente';
 import { MapaPonto } from '../../../features/barraca/MapaPonto';
-import { FORMAS, aReceber, textoPagamento } from '../../../lib/pagamento';
+import { FORMAS, aReceber, comoPagou, textoPagamento } from '../../../lib/pagamento';
 import { PRECISAO_ACEITAVEL_M } from '../../../lib/geo';
 import { nomeModalidade, reais } from '../../../lib/formato';
 import { duracao, fimDaCobranca, horario, passouDoBloco, useAgora, valorAte } from '../../../lib/tempo';
@@ -21,6 +21,13 @@ import { abrirWhatsApp } from '../../../lib/whatsapp';
 import { colors, fonts, raio, size, space } from '../../../theme';
 
 const RECARREGAR_MS = 20000;
+
+/** "Recebi R$ 100 em dinheiro": o dono vê o que está confirmando. */
+function tituloRecebi(a: Aluguel): string {
+  const valor = a.valorTotal === null ? '' : ` ${reais(a.valorTotal)}`;
+  const como = a.formaPagamento ? ` ${comoPagou(a.formaPagamento)}` : '';
+  return `Recebi${valor}${como}`;
+}
 
 /** Um aluguel: tempo e valor, o que o cliente levou, onde ele está. Daqui se encerra ou cancela. */
 export default function DetalheAluguel() {
@@ -34,6 +41,7 @@ export default function DetalheAluguel() {
   const [desfazendo, setDesfazendo] = useState(false);
   const [trocando, setTrocando] = useState(false);
   const [recebendo, setRecebendo] = useState(false);
+  const [escolhendoForma, setEscolhendoForma] = useState(false);
   const [salvandoForma, setSalvandoForma] = useState(false);
   const [erroForma, setErroForma] = useState<string | null>(null);
 
@@ -116,18 +124,23 @@ export default function DetalheAluguel() {
   const abrirPixParaReceber = (a: Aluguel) =>
     router.push({ pathname: '/aluguel/[id]/pix', params: { id: a.id, receber: '1' } });
 
-  const receber = async (a: Aluguel) => {
-    if (a.formaPagamento === 'pix') return abrirPixParaReceber(a);
-    // sem forma gravada (aluguel antigo), cai em dinheiro: o dono pode trocar depois
+  const receber = async (a: Aluguel, forma: FormaPagamento) => {
+    if (forma === 'pix') return abrirPixParaReceber(a);
     setRecebendo(true);
     try {
-      setAluguel(await alugueisApi.receber(a.id, a.formaPagamento ?? 'dinheiro'));
+      setAluguel(await alugueisApi.receber(a.id, forma));
       setErro(null);
     } catch (e) {
       setErro(mensagemDe(e));
     } finally {
       setRecebendo(false);
     }
+  };
+
+  // Sem forma gravada (aluguel antigo): pergunta como foi pago antes de confirmar.
+  const aoReceber = (a: Aluguel) => {
+    if (a.formaPagamento) receber(a, a.formaPagamento);
+    else setEscolhendoForma(true);
   };
 
   const trocarForma = async (forma: FormaPagamento) => {
@@ -255,21 +268,23 @@ export default function DetalheAluguel() {
           </View>
         )}
         {aReceber(aluguel) && !(ativo && aluguel.pagarNoFim) && (
-          <Botao
-            titulo="Recebi"
-            style={{ marginTop: space.sm }}
-            carregando={recebendo}
-            onPress={() => receber(aluguel)}
-          />
-        )}
-        {/* No histórico o Pix é ação secundária: fica junto do valor, e não fixo no rodapé. */}
-        {aluguel.status === 'finalizado' && aReceber(aluguel) && (
-          <Botao
-            titulo="Cobrar com Pix"
-            variante="contorno"
-            style={{ marginTop: space.sm }}
-            onPress={() => abrirPixParaReceber(aluguel)}
-          />
+          <>
+            {/* Pix de aluguel encerrado: um só caminho, o QR para cobrar. */}
+            {aluguel.status === 'finalizado' && aluguel.formaPagamento === 'pix' ? (
+              <Botao
+                titulo="Cobrar com Pix"
+                style={{ marginTop: space.sm }}
+                onPress={() => abrirPixParaReceber(aluguel)}
+              />
+            ) : (
+              <Botao
+                titulo={tituloRecebi(aluguel)}
+                style={{ marginTop: space.sm }}
+                carregando={recebendo}
+                onPress={() => aoReceber(aluguel)}
+              />
+            )}
+          </>
         )}
         {estourados.length > 0 && (
           <Aviso
@@ -362,8 +377,19 @@ export default function DetalheAluguel() {
 
       <Folha visivel={trocando} titulo="Forma de pagamento" onFechar={() => setTrocando(false)}>
         {erroForma && <Aviso texto={erroForma} />}
-        <Escolha opcoes={FORMAS} valor={aluguel.formaPagamento ?? 'pix'} onChange={trocarForma} />
+        <Escolha opcoes={FORMAS} valor={aluguel.formaPagamento} onChange={trocarForma} />
         {salvandoForma && <ActivityIndicator color={colors.tinta} />}
+      </Folha>
+
+      <Folha visivel={escolhendoForma} titulo="Como foi pago?" onFechar={() => setEscolhendoForma(false)}>
+        <Escolha
+          opcoes={FORMAS}
+          valor={null}
+          onChange={(forma) => {
+            setEscolhendoForma(false);
+            receber(aluguel, forma);
+          }}
+        />
       </Folha>
 
       {ativo && (

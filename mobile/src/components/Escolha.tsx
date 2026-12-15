@@ -5,7 +5,8 @@ type Opcao<T extends string> = { valor: T; rotulo: string };
 
 type Props<T extends string> = {
   opcoes: Opcao<T>[];
-  valor: T;
+  /** null: nenhuma opção marcada ainda. */
+  valor: T | null;
   onChange: (v: T) => void;
   /** 48dp e sem margem embaixo: para usar dentro de uma linha da lista. */
   compacto?: boolean;

@@ -182,12 +182,13 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
             return Resultado<AluguelResponse>.Erro(TipoFalha.Invalido, "Escolha a forma de pagamento.");
 
         var agora = DateTime.UtcNow;
+        var jaRecebido = aluguel.PagoEm is not null && aluguel.ValorTotal is not null;
         aluguel.Status = StatusAluguel.Finalizado;
         aluguel.FinalizadoEm = agora;
         aluguel.EncerradoPorId = usuarioId;
         // Pago na criação: o valor cobrado não muda. Senão, o negociado com o cliente, ou o calculado
-        // pela regra (até o pedido do cliente, se houve).
-        if (aluguel.PagarNoFim)
+        // pela regra (até o pedido do cliente, se houve). Já recebido com valor gravado: também não muda.
+        if (aluguel.PagarNoFim && !jaRecebido)
             aluguel.ValorTotal = request.ValorTotal
                 ?? CalculoAluguel.ValorTotal(aluguel.Itens, aluguel.IniciadoEm, aluguel.FimDaCobranca(agora));
         if (forma is not null) aluguel.FormaPagamento = forma;
