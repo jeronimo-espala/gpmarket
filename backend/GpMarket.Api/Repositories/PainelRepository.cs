@@ -27,4 +27,7 @@ public class PainelRepository(AppDbContext db) : IPainelRepository
             .Include(a => a.CriadoPor)
             .Include(a => a.EncerradoPor)
             .AsSplitQuery();
+
+    public Task<Dictionary<Guid, int>> ReposicoesDesdeAsync(Guid barracaId, DateTime desdeUtc) =>
+        db.ReposicoesDesdeAsync(barracaId, desdeUtc);
 }

@@ -223,9 +223,21 @@ public class PainelCalculosTests
         pediu.EncerramentoSolicitadoEm = Nove.AddHours(2);
         var novo = Ativo(Nove.AddMinutes(30), Linha(GuardaSol, 1, unitario: 20));
 
-        var h = PainelCalculos.Hoje([antigo, pediu, novo], [], [GuardaSol], Nove.AddHours(3));
+        var h = PainelCalculos.Hoje([antigo, pediu, novo], [], [GuardaSol], Sem, Nove.AddHours(3));
 
         Assert.Equal([pediu.Id, antigo.Id, novo.Id], h.NaRua.Select(n => n.Id));
+    }
+
+    private static readonly Dictionary<Guid, int> Sem = [];
+
+    [Fact]
+    public void Hoje_ocupacao_soma_reposicao()
+    {
+        var h = PainelCalculos.Hoje(
+            [Ativo(Nove, Linha(Cadeira, 3, unitario: 10))],
+            [], [Cadeira], new Dictionary<Guid, int> { [Cadeira.Id] = 10 }, Nove.AddHours(1));
+
+        Assert.Equal([("Cadeira", 3, 50)], h.Resumo.UnidadesNaRua.Select(o => (o.Nome, o.Alugadas, o.Total)));
     }
 
     [Fact]
@@ -233,7 +245,7 @@ public class PainelCalculosTests
     {
         var h = PainelCalculos.Hoje(
             [Ativo(Nove, Linha(GuardaSol, 3, unitario: 20)), Ativo(Nove, Linha(GuardaSol, 2, unitario: 20))],
-            [], [GuardaSol, Cadeira], Nove.AddHours(1));
+            [], [GuardaSol, Cadeira], Sem, Nove.AddHours(1));
 
         Assert.Equal([("Cadeira", 0, 40), ("Guarda-sol", 5, 20)],
             h.Resumo.UnidadesNaRua.Select(o => (o.Nome, o.Alugadas, o.Total)));
@@ -246,7 +258,7 @@ public class PainelCalculosTests
         var fin = Finalizado(Nove, Nove.AddHours(1), 18, Linha(GuardaSol, 1, unitario: 20));
         var can = Cancelado(Nove, Nove.AddMinutes(5), Linha(GuardaSol, 1, unitario: 20));
 
-        var h = PainelCalculos.Hoje([ativo], [can, fin], [GuardaSol], Nove.AddMinutes(70));
+        var h = PainelCalculos.Hoje([ativo], [can, fin], [GuardaSol], Sem, Nove.AddMinutes(70));
 
         Assert.Equal((18m, 1, 1, 1, 40m), (h.Resumo.RecebidoHoje, h.Resumo.FinalizadosHoje, h.Resumo.CanceladosHoje, h.Resumo.NaRua, h.Resumo.EmAndamento));
         Assert.Equal(40m, h.NaRua.Single().ValorAteAgora);

@@ -113,12 +113,13 @@ public static class PainelCalculos
     }
 
     public static HojeResponse Hoje(IReadOnlyList<Aluguel> ativos, IReadOnlyList<Aluguel> encerradosHoje,
-        IReadOnlyList<BarracaItem> itens, DateTime agoraUtc)
+        IReadOnlyList<BarracaItem> itens, IReadOnlyDictionary<Guid, int> reposicoesHoje, DateTime agoraUtc)
     {
         var alugadas = ativos.SelectMany(a => a.Itens)
             .GroupBy(i => i.BarracaItemId).ToDictionary(g => g.Key, g => g.Sum(i => i.Quantidade));
         var ocupacao = itens.OrderBy(i => i.Nome)
-            .Select(i => new PainelOcupacao(i.Nome, alugadas.GetValueOrDefault(i.Id), i.QuantidadeTotal)).ToList();
+            .Select(i => new PainelOcupacao(i.Nome, alugadas.GetValueOrDefault(i.Id),
+                i.QuantidadeTotal + reposicoesHoje.GetValueOrDefault(i.Id))).ToList();
 
         var naRua = ativos
             .OrderBy(a => a.EncerramentoSolicitadoEm is null).ThenBy(a => a.EncerramentoSolicitadoEm).ThenBy(a => a.IniciadoEm)

@@ -22,7 +22,8 @@ public class PainelService(IPainelRepository repository, TimeProvider relogio) :
         var encerrados = await repository.EncerradosEntreAsync(barracaId,
             FusoBarraca.InicioDoDiaUtc(hoje), FusoBarraca.InicioDoDiaUtc(hoje.AddDays(1)));
         var itens = await repository.ItensAtivosAsync(barracaId);
-        return PainelCalculos.Hoje(ativos, encerrados, itens, agora);
+        var reposicoes = await repository.ReposicoesDesdeAsync(barracaId, FusoBarraca.InicioDoDiaUtc(hoje));
+        return PainelCalculos.Hoje(ativos, encerrados, itens, reposicoes, agora);
     }
 
     public async Task<Resultado<FinanceiroResponse>> FinanceiroAsync(Guid barracaId, DateOnly? de, DateOnly? ate)

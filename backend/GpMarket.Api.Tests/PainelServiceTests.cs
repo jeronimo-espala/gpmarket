@@ -120,6 +120,19 @@ public class PainelServiceTests
     }
 
     [Fact]
+    public async Task Hoje_conta_reposicoes_desde_o_inicio_do_dia_local()
+    {
+        var cadeira = new BarracaItem { Id = Guid.NewGuid(), BarracaId = barraca, Nome = "Cadeira", QuantidadeTotal = 40, Ativo = true };
+        repo.Itens.Add(cadeira);
+        repo.Reposicoes[cadeira.Id] = 10;
+
+        var h = await Service.HojeAsync(barraca);
+
+        Assert.Equal(InicioDia15, repo.UltimoDesdeReposicoes);
+        Assert.Equal(50, Assert.Single(h.Resumo.UnidadesNaRua).Total);
+    }
+
+    [Fact]
     public async Task Csv_nome_do_arquivo_tem_o_periodo()
     {
         var r = await Service.FinanceiroCsvAsync(barraca, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 15));

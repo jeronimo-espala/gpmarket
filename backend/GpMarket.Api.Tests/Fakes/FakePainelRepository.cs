@@ -24,6 +24,15 @@ public class FakePainelRepository : IPainelRepository
             && a.FinalizadoEm >= deUtc && a.FinalizadoEm < ateUtcExclusivo).ToList());
     }
 
+    public Dictionary<Guid, int> Reposicoes { get; } = [];
+    public DateTime? UltimoDesdeReposicoes { get; private set; }
+
+    public Task<Dictionary<Guid, int>> ReposicoesDesdeAsync(Guid barracaId, DateTime desdeUtc)
+    {
+        UltimoDesdeReposicoes = desdeUtc;
+        return Task.FromResult(new Dictionary<Guid, int>(Reposicoes));
+    }
+
     public Task<List<BarracaItem>> ItensAtivosAsync(Guid barracaId) =>
         Task.FromResult(Itens.Where(i => i.BarracaId == barracaId && i.Ativo).ToList());
 }

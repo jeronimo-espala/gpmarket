@@ -17,4 +17,7 @@ public interface IPainelRepository
     Task<List<Aluguel>> EncerradosEntreAsync(Guid barracaId, DateTime deUtc, DateTime ateUtcExclusivo);
 
     Task<List<BarracaItem>> ItensAtivosAsync(Guid barracaId);
+
+    /// <summary>Soma das reposições de cada item da barraca lançadas a partir de <paramref name="desdeUtc"/>.</summary>
+    Task<Dictionary<Guid, int>> ReposicoesDesdeAsync(Guid barracaId, DateTime desdeUtc);
 }
