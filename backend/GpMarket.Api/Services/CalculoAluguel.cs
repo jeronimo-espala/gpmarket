@@ -13,10 +13,18 @@ namespace GpMarket.Api.Services;
 /// </summary>
 public static class CalculoAluguel
 {
-    public static decimal ValorTotal(IEnumerable<AluguelItem> itens, DateTime inicio, DateTime fim)
+    /// <summary>Com o preço cobrado (<see cref="AluguelItem.ValorUnitario"/>).</summary>
+    public static decimal ValorTotal(IEnumerable<AluguelItem> itens, DateTime inicio, DateTime fim) =>
+        Somar(itens, inicio, fim, i => i.ValorUnitario);
+
+    /// <summary>Mesma regra com o preço da tabela: base do desconto mostrado ao dono.</summary>
+    public static decimal ValorTabela(IEnumerable<AluguelItem> itens, DateTime inicio, DateTime fim) =>
+        Somar(itens, inicio, fim, i => i.ValorTabela);
+
+    private static decimal Somar(IEnumerable<AluguelItem> itens, DateTime inicio, DateTime fim, Func<AluguelItem, decimal> preco)
     {
         var horas = Math.Max(0, (fim - inicio).TotalHours);
-        return itens.Sum(i => i.ValorUnitario * i.Quantidade * Unidades(i, horas));
+        return itens.Sum(i => preco(i) * i.Quantidade * Unidades(i, horas));
     }
 
     public static int Unidades(AluguelItem item, double horasDecorridas)
