@@ -36,7 +36,8 @@ public class AcessoBarracaTests
         c.GetCustomAttribute<AllowAnonymousAttribute>() is not null
         || c.GetCustomAttribute<AuthorizeAttribute>()?.Roles == "admin"
         || c == typeof(AuthController)
-        || (c == typeof(BarracasController) && m.Name == nameof(BarracasController.Listar));
+        || (c == typeof(BarracasController) && m.Name == nameof(BarracasController.Listar))
+        || (c == typeof(PainelController) && m.Name == nameof(PainelController.Barracas)); // lista só as do próprio dono
 
     private static string Rota(Type c, MethodInfo m) =>
         (c.GetCustomAttribute<RouteAttribute>()?.Template ?? "") + "/" +
@@ -60,6 +61,14 @@ public class AcessoBarracaTests
                     $"{c.Name}.{m.Name}: rota '{Rota(c, m)}' não tem {{{attr.Parametro}}}");
             }
         Assert.True(vistas > 0);
+    }
+
+    [Fact]
+    public void Painel_so_para_dono()
+    {
+        Assert.Equal("dono", typeof(PainelController).GetCustomAttribute<AuthorizeAttribute>()?.Roles);
+        foreach (var nome in new[] { nameof(PainelController.Hoje), nameof(PainelController.Financeiro), nameof(PainelController.FinanceiroCsv) })
+            Assert.True(typeof(PainelController).GetMethod(nome)!.GetCustomAttribute<AcessoBarracaAttribute>()?.SoDono, nome);
     }
 
     [Fact]

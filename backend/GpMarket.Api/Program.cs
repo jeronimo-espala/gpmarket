@@ -4,6 +4,7 @@ using GpMarket.Api.Notificacoes;
 using GpMarket.Api.Repositories;
 using GpMarket.Api.Seguranca;
 using GpMarket.Api.Services;
+using GpMarket.Api.Services.Painel;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 
@@ -33,6 +34,8 @@ builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUsuarioAdminService, UsuarioAdminService>();
 builder.Services.AddScoped<IBarracaAdminService, BarracaAdminService>();
+builder.Services.AddScoped<IPainelRepository, PainelRepository>();
+builder.Services.AddScoped<IPainelService, PainelService>();
 
 // Notificações push (Expo): a requisição só enfileira; o worker envia em segundo plano.
 builder.Services.AddSingleton<IFilaNotificacoes, FilaNotificacoes>();
