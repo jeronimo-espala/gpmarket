@@ -100,6 +100,14 @@ public class PainelCalculosTests
             FusoBarraca.InicioDoDiaUtc(new DateOnly(2026, 12, 15)));
 
     [Fact]
+    public void InicioDoDiaUtc_em_dia_que_comecou_o_horario_de_verao()
+    {
+        // 04/11/2018: o relógio pulou de 00:00 para 01:00 (-02:00); meia-noite não existiu.
+        Assert.Equal(new DateTime(2018, 11, 4, 3, 0, 0, DateTimeKind.Utc),
+            FusoBarraca.InicioDoDiaUtc(new DateOnly(2018, 11, 4)));
+    }
+
+    [Fact]
     public void Financeiro_porDia_inclui_dias_zerados()
     {
         var dia2 = new DateTime(2026, 12, 2, 15, 0, 0, DateTimeKind.Utc);

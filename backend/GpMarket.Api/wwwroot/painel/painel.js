@@ -340,7 +340,9 @@ function abaFinanceiro(conteudo) {
   }
   function escolher(id) { periodoFin = { id, de: null, ate: null }; carregar(); }
 
+  let pedido = 0; // só a resposta do último clique é desenhada
   async function carregar() {
+    const meu = ++pedido;
     for (const b of botoes) b.classList.toggle('ativa', b.dataset.periodo === periodoFin.id);
     const [de, ate] = intervalo();
     campoDe.value = de || '';
@@ -348,15 +350,16 @@ function abaFinanceiro(conteudo) {
     limpar(corpo);
     try {
       const f = await api('GET', '/api/painel/barracas/' + barraca.id + '/financeiro' + consulta());
-      if (barracaAtual().id !== barraca.id || abaAtual !== 'financeiro') return; // trocou no meio
+      if (meu !== pedido || barracaAtual().id !== barraca.id || abaAtual !== 'financeiro') return; // trocou no meio
       desenhar(f);
     } catch (e) {
-      if (token()) corpo.append(aviso(e.mensagens || [e.message]));
+      if (meu === pedido && token()) corpo.append(aviso(e.mensagens || [e.message]));
     }
   }
 
   function desenhar(f) {
     const t = f.total;
+    limpar(corpo);
     corpo.append(
       el('div', { classe: 'cartoes' },
         cartao('Recebido', reais(t.recebido), dataCurta(f.de) + ' a ' + dataCurta(f.ate)),

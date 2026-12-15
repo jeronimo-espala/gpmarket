@@ -76,6 +76,33 @@ public class PainelServiceTests
     }
 
     [Fact]
+    public async Task Financeiro_mes_com_inicio_de_horario_de_verao_nao_quebra()
+    {
+        var r = await Service.FinanceiroAsync(barraca, new DateOnly(2018, 11, 1), new DateOnly(2018, 11, 30));
+
+        Assert.True(r.Sucesso);
+    }
+
+    [Theory]
+    [InlineData(1999, 12, 31, 2000, 1, 5)]
+    [InlineData(9999, 12, 1, 9999, 12, 31)]
+    [InlineData(1, 1, 1, 1, 1, 2)]
+    public async Task Financeiro_datas_fora_do_razoavel_dao_400(int a1, int m1, int d1, int a2, int m2, int d2)
+    {
+        var r = await Service.FinanceiroAsync(barraca, new DateOnly(a1, m1, d1), new DateOnly(a2, m2, d2));
+
+        Assert.Equal((TipoFalha.Invalido, "Escolha datas entre 2000 e o ano que vem."), (r.Falha, r.Mensagem));
+    }
+
+    [Fact]
+    public async Task Financeiro_so_ate_no_minimo_nao_quebra()
+    {
+        var r = await Service.FinanceiroAsync(barraca, null, DateOnly.MinValue);
+
+        Assert.Equal(TipoFalha.Invalido, r.Falha);
+    }
+
+    [Fact]
     public async Task Hoje_busca_encerrados_do_dia_local()
     {
         var ontemTarde = new Aluguel

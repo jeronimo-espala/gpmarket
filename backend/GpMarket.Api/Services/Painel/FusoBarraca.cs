@@ -22,6 +22,14 @@ public static class FusoBarraca
 
     public static DateOnly DiaLocal(DateTime utc) => DateOnly.FromDateTime(ParaLocal(utc));
 
-    public static DateTime InicioDoDiaUtc(DateOnly dia) =>
-        TimeZoneInfo.ConvertTimeToUtc(dia.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), Fuso);
+    /// <summary>
+    /// Primeiro instante do dia local, em UTC. Nos anos com horário de verão, o dia em que ele
+    /// começava não tinha meia-noite (pulava para 01:00): vale o primeiro horário que existiu.
+    /// </summary>
+    public static DateTime InicioDoDiaUtc(DateOnly dia)
+    {
+        var local = dia.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        while (Fuso.IsInvalidTime(local)) local = local.AddMinutes(30);
+        return TimeZoneInfo.ConvertTimeToUtc(local, Fuso);
+    }
 }

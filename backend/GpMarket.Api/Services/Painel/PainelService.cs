@@ -51,6 +51,11 @@ public class PainelService(IPainelRepository repository, TimeProvider relogio) :
     private (DateOnly De, DateOnly Ate, string? Erro) Periodo(DateOnly? de, DateOnly? ate)
     {
         var hoje = FusoBarraca.DiaLocal(relogio.GetUtcNow().UtcDateTime);
+        // Limite antes de qualquer conta com as datas: perto de DateOnly.Min/MaxValue elas estourariam.
+        var minimo = new DateOnly(2000, 1, 1);
+        var maximo = hoje.AddYears(1);
+        if (de is { } d && (d < minimo || d > maximo) || ate is { } a && (a < minimo || a > maximo))
+            return (de ?? hoje, ate ?? hoje, "Escolha datas entre 2000 e o ano que vem.");
         var fim = ate ?? hoje;
         var inicio = de ?? fim.AddDays(-(DiasPadrao - 1));
         if (inicio > fim) return (inicio, fim, "A data inicial é depois da final.");
