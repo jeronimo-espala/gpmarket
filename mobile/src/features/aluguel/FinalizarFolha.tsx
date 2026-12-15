@@ -8,7 +8,7 @@ import { Campo } from '../../components/Campo';
 import { Escolha } from '../../components/Escolha';
 import { Folha } from '../../components/Folha';
 import { lerValor, reais, valorParaCampo } from '../../lib/formato';
-import { FORMAS, comoPagou, nomeForma } from '../../lib/pagamento';
+import { FORMAS, comoPagou } from '../../lib/pagamento';
 import { duracao, fimDaCobranca, valorAte } from '../../lib/tempo';
 import { colors, fonts, size, space } from '../../theme';
 
