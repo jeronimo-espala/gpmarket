@@ -11,6 +11,7 @@ import { useBarraca } from '../../../features/barraca/BarracaContext';
 import { reais } from '../../../lib/formato';
 import { fimDaCobranca, useAgora, valorAte } from '../../../lib/tempo';
 import { colors, fonts, size, space } from '../../../theme';
+import { usePuxarParaAtualizar } from '../../../lib/usePuxarParaAtualizar';
 
 // Recarrega de tempos em tempos para ver a localização e os pedidos de encerramento do QR.
 const RECARREGAR_MS = 3000;
@@ -31,14 +32,12 @@ export default function NaRua() {
   const router = useRouter();
   const agora = useAgora();
   const [alugueis, setAlugueis] = useState<Aluguel[] | null>(null);
-  const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   // Pedidos já vistos, para vibrar só quando chega um novo (e não na primeira carga).
   const pedidosVistos = useRef<Set<string> | null>(null);
 
   const carregar = useCallback(
     async (silencioso = false) => {
-      if (!silencioso) setCarregando(true);
       try {
         const lista = await alugueisApi.listar(barraca.id, 'ativo');
         const pedidos = new Set(lista.filter((a) => a.encerramentoSolicitadoEm).map((a) => a.id));
@@ -50,8 +49,6 @@ export default function NaRua() {
         setErro(null);
       } catch (e) {
         if (!silencioso) setErro(mensagemDe(e));
-      } finally {
-        setCarregando(false);
       }
     },
     [barraca.id],
@@ -64,6 +61,7 @@ export default function NaRua() {
       return () => clearInterval(t);
     }, [carregar]),
   );
+  const { puxando, aoPuxar } = usePuxarParaAtualizar(carregar);
 
   const total = alugueis?.reduce((s, a) => s + valorAte(a.itens, a.iniciadoEm, fimDaCobranca(a, agora)), 0) ?? 0;
   const vazio = alugueis?.length === 0;
@@ -75,7 +73,7 @@ export default function NaRua() {
         keyExtractor={(a) => a.id}
         contentContainerStyle={styles.lista}
         refreshControl={
-          <RefreshControl refreshing={carregando} onRefresh={() => carregar()} colors={[colors.tinta]} />
+          <RefreshControl refreshing={puxando} onRefresh={aoPuxar} colors={[colors.tinta]} />
         }
         ListHeaderComponent={
           <>

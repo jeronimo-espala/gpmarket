@@ -36,6 +36,18 @@ export function zoomParaEnquadrar(metros: number, latitude: number, alturaDp: nu
 }
 
 /**
+ * Distância a usar no zoomParaEnquadrar para caber também o círculo da precisão do cliente.
+ * O cliente fica a meia distância do centro e a borda a uma distância inteira:
+ * o círculo cabe enquanto o raio for até metade da distância.
+ */
+export function metrosParaEnquadrar(distancia: number, precisao: number | null): number {
+  return Math.max(distancia, 2 * (precisao ?? 0));
+}
+
+/** Acima disto a leitura veio do Wi-Fi ou da antena, não do GPS: a página do cliente nem envia. */
+export const PRECISAO_ACEITAVEL_M = 50;
+
+/**
  * O mapa da Apple (iPhone) ignora o zoom e usa a altitude da câmera, em metros.
  * Converte o zoom do Google na altitude que mostra a mesma área na altura do mapa,
  * com o campo de visão vertical de ~30° da câmera da Apple.

@@ -9,6 +9,7 @@ import { useBarraca } from '../../../features/barraca/BarracaContext';
 import { reais } from '../../../lib/formato';
 import { duracao } from '../../../lib/tempo';
 import { colors, fonts, size, space, toque } from '../../../theme';
+import { usePuxarParaAtualizar } from '../../../lib/usePuxarParaAtualizar';
 
 type Dia = { titulo: string; total: number; data: Aluguel[] };
 
@@ -43,11 +44,9 @@ export default function Historico() {
   const barraca = useBarraca();
   const router = useRouter();
   const [dias, setDias] = useState<Dia[] | null>(null);
-  const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
-    setCarregando(true);
     setErro(null);
     try {
       const [finalizados, cancelados] = await Promise.all([
@@ -57,8 +56,6 @@ export default function Historico() {
       setDias(agruparPorDia([...finalizados, ...cancelados]));
     } catch (e) {
       setErro(mensagemDe(e));
-    } finally {
-      setCarregando(false);
     }
   }, [barraca.id]);
 
@@ -67,6 +64,7 @@ export default function Historico() {
       carregar();
     }, [carregar]),
   );
+  const { puxando, aoPuxar } = usePuxarParaAtualizar(carregar);
 
   return (
     <SectionList
@@ -74,7 +72,7 @@ export default function Historico() {
       keyExtractor={(a) => a.id}
       contentContainerStyle={styles.lista}
       stickySectionHeadersEnabled={false}
-      refreshControl={<RefreshControl refreshing={carregando} onRefresh={carregar} colors={[colors.tinta]} />}
+      refreshControl={<RefreshControl refreshing={puxando} onRefresh={aoPuxar} colors={[colors.tinta]} />}
       ListHeaderComponent={erro ? <Aviso texto={erro} /> : undefined}
       ListEmptyComponent={
         dias ? (

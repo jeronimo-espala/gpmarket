@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { altitudeParaZoom, centroEntre, distanciaMetros, mudouRumo, rumoValido, textoDistancia, zoomParaEnquadrar } from './geo.ts';
+import { altitudeParaZoom, centroEntre, distanciaMetros, metrosParaEnquadrar, mudouRumo, rumoValido, textoDistancia, zoomParaEnquadrar } from './geo.ts';
 
 const praia = { latitude: -23.9935, longitude: -46.2565 };
 
@@ -35,6 +35,17 @@ test('zoomParaEnquadrar', () => {
   // longe (amigo em outro bairro/cidade): afasta o quanto for preciso para caber os dois pinos
   assert.ok(Math.abs(zoomParaEnquadrar(20000, -23, 200) - 9.49) < 0.01);
   assert.equal(zoomParaEnquadrar(20_000_000, -23, 200), 2); // limite do Google Maps
+});
+
+test('metrosParaEnquadrar: o círculo da precisão cabe inteiro no mapa', () => {
+  // sem precisão, ou círculo pequeno: enquadra só os dois pontos
+  assert.equal(metrosParaEnquadrar(40, null), 40);
+  assert.equal(metrosParaEnquadrar(40, 10), 40);
+  // o cliente fica a metade da distância do centro e a borda a uma distância inteira:
+  // o círculo cabe se o raio for até metade da distância
+  assert.equal(metrosParaEnquadrar(40, 20), 40);
+  assert.equal(metrosParaEnquadrar(10, 30), 60);
+  assert.equal(metrosParaEnquadrar(0, 8), 16);
 });
 
 test('altitudeParaZoom: o mapa da Apple mostra a mesma área que o zoom do Google', () => {

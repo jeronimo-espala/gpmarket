@@ -11,6 +11,7 @@ import { IconeAcao } from '../components/Tela';
 import { useSessao } from '../features/sessao/SessaoContext';
 import { Toldo } from '../components/Toldo';
 import { colors, fonts, size, space, toque } from '../theme';
+import { usePuxarParaAtualizar } from '../lib/usePuxarParaAtualizar';
 
 // A barraca única abre sozinha só na primeira vez de cada usuário no app; voltar à lista não reabre.
 let abriuUnicaPara: string | null = null;
@@ -21,12 +22,10 @@ export default function EscolherBarraca() {
   const insets = useSafeAreaInsets();
   const [barracas, setBarracas] = useState<Barraca[] | null>(null);
   const [busca, setBusca] = useState('');
-  const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [saindo, setSaindo] = useState(false);
 
   const carregar = useCallback(async () => {
-    setCarregando(true);
     setErro(null);
     try {
       const lista = await barracasApi.listar();
@@ -37,8 +36,6 @@ export default function EscolherBarraca() {
       }
     } catch (e) {
       setErro(mensagemDe(e));
-    } finally {
-      setCarregando(false);
     }
   }, [router, usuario]);
 
@@ -48,6 +45,7 @@ export default function EscolherBarraca() {
       carregar();
     }, [carregar]),
   );
+  const { puxando, aoPuxar } = usePuxarParaAtualizar(carregar);
 
   const termo = busca.trim().toLowerCase();
   const filtradas = (barracas ?? []).filter(
@@ -64,7 +62,7 @@ export default function EscolherBarraca() {
         keyExtractor={(b) => b.id}
         contentContainerStyle={styles.lista}
         refreshControl={
-          <RefreshControl refreshing={carregando} onRefresh={carregar} colors={[colors.tinta]} />
+          <RefreshControl refreshing={puxando} onRefresh={aoPuxar} colors={[colors.tinta]} />
         }
         ListHeaderComponent={
           <View>

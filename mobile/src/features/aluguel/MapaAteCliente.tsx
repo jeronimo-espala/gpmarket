@@ -1,13 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
-import { altitudeParaZoom, centroEntre, distanciaMetros, Ponto, textoDistancia, zoomParaEnquadrar } from '../../lib/geo';
+import {
+  altitudeParaZoom,
+  centroEntre,
+  distanciaMetros,
+  metrosParaEnquadrar,
+  Ponto,
+  textoDistancia,
+  zoomParaEnquadrar,
+} from '../../lib/geo';
 import { colors, fonts, size, space } from '../../theme';
 import { MapaPonto } from '../barraca/MapaPonto';
+import { CirculoPrecisao } from './CirculoPrecisao';
 import { usePosicaoERumo } from './usePosicaoERumo';
 
 type Props = {
   cliente: Ponto;
+  /** Precisão que o celular do cliente informou, em metros: vira o círculo em volta do pino. */
+  precisao: number | null;
   /** Estilo da caixa do mapa na tela (altura, borda). */
   estiloMapa: StyleProp<ViewStyle>;
 };
@@ -18,23 +29,23 @@ const ALTURA_MAPA = 200; // a mesma do styles.mapa da tela do aluguel
  * Este celular e o cliente no mesmo mapa, que gira com a bússola:
  * o topo da tela é para onde a pessoa está virada, então o lado do pino é o lado para ir.
  */
-export function MapaAteCliente({ cliente, estiloMapa }: Props) {
+export function MapaAteCliente({ cliente, precisao, estiloMapa }: Props) {
   const estado = usePosicaoERumo(true);
   const mapa = useRef<MapView>(null);
 
   const ok = estado.tipo === 'ok' ? estado : null;
-  const camera = ok && cameraPara(ok.posicao, cliente, ok.rumo);
+  const camera = ok && cameraPara(ok.posicao, cliente, precisao, ok.rumo);
 
   // Anda e gira a cada posição ou rumo novo (o hook só avisa o rumo quando muda 5° ou mais).
   useEffect(() => {
-    if (ok) mapa.current?.animateCamera(cameraPara(ok.posicao, cliente, ok.rumo), { duration: 300 });
-  }, [ok, cliente]);
+    if (ok) mapa.current?.animateCamera(cameraPara(ok.posicao, cliente, precisao, ok.rumo), { duration: 300 });
+  }, [ok, cliente, precisao]);
 
   if (!ok || !camera) {
     return (
       <>
         <View style={estiloMapa}>
-          <MapaPonto ponto={cliente} />
+          <MapaPonto ponto={cliente} precisao={precisao} />
         </View>
         {estado.tipo === 'indisponivel' && (
           <Text style={styles.nota}>Ative a localização para ver o caminho até o cliente.</Text>
@@ -60,6 +71,7 @@ export function MapaAteCliente({ cliente, estiloMapa }: Props) {
           toolbarEnabled={false}
           accessibilityLabel="Mapa com você e o cliente. O topo do mapa é para onde você está virado."
         >
+          <CirculoPrecisao centro={cliente} precisao={precisao} />
           <Polyline coordinates={[ok.posicao, cliente]} strokeColor={colors.tinta} strokeWidth={3} lineDashPattern={[8, 6]} />
           <Marker coordinate={cliente} pinColor={colors.lona} />
           <MarcadorVoce ponto={ok.posicao} />
@@ -69,8 +81,9 @@ export function MapaAteCliente({ cliente, estiloMapa }: Props) {
   );
 }
 
-function cameraPara(posicao: Ponto, cliente: Ponto, rumo: number | null) {
-  const zoom = zoomParaEnquadrar(distanciaMetros(posicao, cliente), cliente.latitude, ALTURA_MAPA);
+function cameraPara(posicao: Ponto, cliente: Ponto, precisao: number | null, rumo: number | null) {
+  const metros = metrosParaEnquadrar(distanciaMetros(posicao, cliente), precisao);
+  const zoom = zoomParaEnquadrar(metros, cliente.latitude, ALTURA_MAPA);
   return {
     center: centroEntre(posicao, cliente),
     heading: rumo ?? 0, // sem bússola: norte para cima

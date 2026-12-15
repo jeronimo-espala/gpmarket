@@ -11,6 +11,7 @@ import { ItemFolha } from '../../../features/tabela/ItemFolha';
 import { AlvoPreco, PrecoFolha } from '../../../features/tabela/PrecoFolha';
 import { nomeModalidade, reais } from '../../../lib/formato';
 import { colors, fonts, size, space, toque } from '../../../theme';
+import { usePuxarParaAtualizar } from '../../../lib/usePuxarParaAtualizar';
 
 const ordemModalidade = { hora: 0, periodo: 1, diaria: 2 };
 const ordenarPrecos = (precos: Preco[]) =>
@@ -28,20 +29,16 @@ export default function Tabela() {
   const barraca = useBarraca();
   const podeEditar = barraca.meuPapel === 'dono';
   const [itens, setItens] = useState<Item[] | null>(null);
-  const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [itemAberto, setItemAberto] = useState<Item | null | undefined>(undefined);
   const [precoAberto, setPrecoAberto] = useState<AlvoPreco>(undefined);
 
   const carregar = useCallback(async () => {
-    setCarregando(true);
     setErro(null);
     try {
       setItens(await itensApi.listar(barraca.id));
     } catch (e) {
       setErro(mensagemDe(e));
-    } finally {
-      setCarregando(false);
     }
   }, [barraca.id]);
 
@@ -50,6 +47,7 @@ export default function Tabela() {
       carregar();
     }, [carregar]),
   );
+  const { puxando, aoPuxar } = usePuxarParaAtualizar(carregar);
 
   const aposSalvar = () => {
     setItemAberto(undefined);
@@ -63,7 +61,7 @@ export default function Tabela() {
     <View style={{ flex: 1 }}>
       <ScrollView
         contentContainerStyle={styles.conteudo}
-        refreshControl={<RefreshControl refreshing={carregando} onRefresh={carregar} colors={[colors.tinta]} />}
+        refreshControl={<RefreshControl refreshing={puxando} onRefresh={aoPuxar} colors={[colors.tinta]} />}
       >
         {erro && <Aviso texto={erro} />}
 
