@@ -13,6 +13,19 @@ export class ApiError extends Error {
 // Endereço que não responde faz o fetch esperar indefinidamente: desiste e avisa.
 const TEMPO_LIMITE_MS = 15000;
 
+let token: string | null = null;
+let naoAutorizado: (() => void) | null = null;
+
+/** Token da sessão em memória, mandado em toda chamada. */
+export const definirToken = (t: string | null) => {
+  token = t;
+};
+
+/** Quem quiser saber quando o servidor recusa a sessão (401): a sessão acabou ou é inválida. */
+export const aoNaoAutorizado = (fn: () => void) => {
+  naoAutorizado = fn;
+};
+
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const controle = new AbortController();
   const timer = setTimeout(() => controle.abort(), TEMPO_LIMITE_MS);
@@ -21,7 +34,11 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     res = await fetch(`${API_URL}${path}`, {
       ...init,
       signal: controle.signal,
-      headers: { 'Content-Type': 'application/json', ...init?.headers },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...init?.headers,
+      },
     });
   } catch {
     // Em desenvolvimento, mostra o endereço: quase sempre o problema é a EXPO_PUBLIC_API_URL.
@@ -30,6 +47,8 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   } finally {
     clearTimeout(timer);
   }
+
+  if (res.status === 401) naoAutorizado?.();
 
   if (!res.ok) {
     let message = `Erro ${res.status}`;

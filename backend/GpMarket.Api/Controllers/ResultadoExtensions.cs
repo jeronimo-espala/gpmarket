@@ -20,6 +20,7 @@ public static class ResultadoExtensions
             TipoFalha.Invalido => StatusCodes.Status400BadRequest,
             TipoFalha.Conflito => StatusCodes.Status409Conflict,
             TipoFalha.Expirado => StatusCodes.Status410Gone,
+            TipoFalha.NaoAutorizado => StatusCodes.Status401Unauthorized,
             _ => StatusCodes.Status500InternalServerError
         };
         return controller.Problem(detail: resultado.Mensagem, statusCode: status);

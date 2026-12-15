@@ -1,0 +1,93 @@
+# Produção (VPS). Fica em /opt/gpmarket/deploy no servidor, junto do .env (fora do git).
+# Subir/atualizar: docker compose up -d --build (o deploy/deploy.sh faz isso).
+#
+# Só o Caddy publica portas. O Docker passa por cima do ufw: qualquer "ports:" fica aberto
+# na internet, então o Postgres e a API ficam só na rede interna.
+name: gpmarket
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gpmarket
+      POSTGRES_USER: gpmarket
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gpmarket -d gpmarket"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [interna]
+    mem_limit: 1g
+
+  # Aplica as migrations pendentes e encerra; a API só sobe depois que ele termina bem.
+  flyway:
+    image: flyway/flyway:11
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/gpmarket
+      FLYWAY_USER: gpmarket
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD}
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql
+      FLYWAY_VALIDATE_MIGRATION_NAMING: "true"
+    volumes:
+      - ../database/migrations:/flyway/sql:ro
+    command: migrate
+    restart: "no"
+    networks: [interna]
+
+  api:
+    build: ../backend/GpMarket.Api
+    image: gpmarket-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      flyway:
+        condition: service_completed_successfully
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # GSS Encryption Mode=Disable: o login é por senha; sem isso o Npgsql procura a biblioteca
+      # do Kerberos (que não existe na imagem) e loga "Cannot load library libgssapi_krb5.so.2".
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=gpmarket;Username=gpmarket;Password=${POSTGRES_PASSWORD};GSS Encryption Mode=Disable
+      Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command: Warning
+      Aluguel__LinkClienteBase: https://${DOMINIO:?defina DOMINIO no .env}/a
+      # IP fixo do Caddy (abaixo): só dele a API aceita o X-Forwarded-For com o IP real do cliente.
+      Seguranca__ProxiesConfiaveis__0: 172.30.0.10
+    networks: [interna]
+    mem_limit: 1g
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMINIO: ${DOMINIO}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      interna:
+        ipv4_address: 172.30.0.10
+    mem_limit: 256m
+
+networks:
+  interna:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

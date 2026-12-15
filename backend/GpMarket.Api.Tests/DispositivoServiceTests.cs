@@ -8,6 +8,7 @@ namespace GpMarket.Api.Tests;
 public class DispositivoServiceTests
 {
     private const string Token = "ExponentPushToken[abc123]";
+    private static readonly Guid Usuario = Guid.NewGuid();
     private readonly FakeDispositivoRepository repo = new();
     private DispositivoService Service => new(repo);
 
@@ -16,27 +17,53 @@ public class DispositivoServiceTests
     {
         var barraca = repo.NovaBarraca();
 
-        var r = await Service.RegistrarAsync(barraca, new RegistrarDispositivoRequest(Token, "android"));
+        var r = await Service.RegistrarAsync(barraca, Usuario, new RegistrarDispositivoRequest(Token, "android"));
 
         Assert.True(r.Sucesso);
         var d = Assert.Single(repo.Dispositivos);
         Assert.Equal(barraca, d.BarracaId);
         Assert.Equal(Token, d.TokenPush);
+        Assert.Equal(Usuario, d.UsuarioId);
         Assert.Equal(PlataformaDispositivo.Android, d.Plataforma);
     }
 
     [Fact]
-    public async Task Registrar_token_existente_em_outra_barraca_muda_a_barraca()
+    public async Task Registrar_mesmo_token_em_duas_barracas_recebe_das_duas()
     {
-        var antiga = repo.NovaBarraca(Token);
-        var nova = repo.NovaBarraca();
+        var a = repo.NovaBarraca();
+        var b = repo.NovaBarraca();
 
-        var r = await Service.RegistrarAsync(nova, new RegistrarDispositivoRequest(Token, "ios"));
+        await Service.RegistrarAsync(a, Usuario, new RegistrarDispositivoRequest(Token, "android"));
+        await Service.RegistrarAsync(b, Usuario, new RegistrarDispositivoRequest(Token, "android"));
 
-        Assert.True(r.Sucesso);
-        Assert.Empty(await repo.ListarTokensAsync(antiga));
-        Assert.Equal([Token], await repo.ListarTokensAsync(nova));
-        Assert.Equal(PlataformaDispositivo.Ios, Assert.Single(repo.Dispositivos).Plataforma);
+        Assert.Equal([Token], await repo.ListarTokensAsync(a));
+        Assert.Equal([Token], await repo.ListarTokensAsync(b));
+        Assert.Equal(2, repo.Dispositivos.Count);
+    }
+
+    [Fact]
+    public async Task Registrar_mesmo_token_na_mesma_barraca_atualiza_usuario()
+    {
+        var barraca = repo.NovaBarraca();
+        var outro = Guid.NewGuid();
+
+        await Service.RegistrarAsync(barraca, Usuario, new RegistrarDispositivoRequest(Token, "android"));
+        await Service.RegistrarAsync(barraca, outro, new RegistrarDispositivoRequest(Token, "android"));
+
+        Assert.Equal(outro, Assert.Single(repo.Dispositivos).UsuarioId);
+    }
+
+    [Fact]
+    public async Task RemoverToken_apaga_todas_as_linhas_do_token()
+    {
+        var a = repo.NovaBarraca();
+        var b = repo.NovaBarraca();
+        await Service.RegistrarAsync(a, Usuario, new RegistrarDispositivoRequest(Token, "android"));
+        await Service.RegistrarAsync(b, Usuario, new RegistrarDispositivoRequest(Token, "android"));
+
+        await Service.RemoverTokenAsync(Token);
+
+        Assert.Empty(repo.Dispositivos);
     }
 
     [Fact]
@@ -44,8 +71,8 @@ public class DispositivoServiceTests
     {
         var barraca = repo.NovaBarraca();
 
-        await Service.RegistrarAsync(barraca, new RegistrarDispositivoRequest(Token, "android"));
-        await Service.RegistrarAsync(barraca, new RegistrarDispositivoRequest(Token, "android"));
+        await Service.RegistrarAsync(barraca, Usuario, new RegistrarDispositivoRequest(Token, "android"));
+        await Service.RegistrarAsync(barraca, Usuario, new RegistrarDispositivoRequest(Token, "android"));
 
         Assert.Single(repo.Dispositivos);
     }
@@ -53,7 +80,7 @@ public class DispositivoServiceTests
     [Fact]
     public async Task Registrar_em_barraca_inexistente_retorna_NaoEncontrado()
     {
-        var r = await Service.RegistrarAsync(Guid.NewGuid(), new RegistrarDispositivoRequest(Token, "android"));
+        var r = await Service.RegistrarAsync(Guid.NewGuid(), Usuario, new RegistrarDispositivoRequest(Token, "android"));
 
         Assert.Equal(TipoFalha.NaoEncontrado, r.Falha);
         Assert.Empty(repo.Dispositivos);
@@ -64,7 +91,7 @@ public class DispositivoServiceTests
     {
         var barraca = repo.NovaBarraca();
 
-        var r = await Service.RegistrarAsync(barraca, new RegistrarDispositivoRequest(Token, "windows"));
+        var r = await Service.RegistrarAsync(barraca, Usuario, new RegistrarDispositivoRequest(Token, "windows"));
 
         Assert.Equal(TipoFalha.Invalido, r.Falha);
         Assert.Empty(repo.Dispositivos);
@@ -78,7 +105,7 @@ public class DispositivoServiceTests
     {
         var barraca = repo.NovaBarraca();
 
-        var r = await Service.RegistrarAsync(barraca, new RegistrarDispositivoRequest(token, "android"));
+        var r = await Service.RegistrarAsync(barraca, Usuario, new RegistrarDispositivoRequest(token, "android"));
 
         Assert.Equal(TipoFalha.Invalido, r.Falha);
         Assert.Empty(repo.Dispositivos);
@@ -90,7 +117,7 @@ public class DispositivoServiceTests
         var barraca = repo.NovaBarraca();
         var token = $"ExponentPushToken[{new string('a', 300)}]";
 
-        var r = await Service.RegistrarAsync(barraca, new RegistrarDispositivoRequest(token, "android"));
+        var r = await Service.RegistrarAsync(barraca, Usuario, new RegistrarDispositivoRequest(token, "android"));
 
         Assert.Equal(TipoFalha.Invalido, r.Falha);
         Assert.Empty(repo.Dispositivos);

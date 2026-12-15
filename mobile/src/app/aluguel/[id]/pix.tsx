@@ -123,12 +123,18 @@ export default function PixAluguel() {
             <Text style={styles.titulo} accessibilityRole="header">
               {reais(valor)}
             </Text>
-            <Aviso tipo="info" texto="Cadastre a chave Pix da barraca para cobrar por aqui com QR ou WhatsApp." />
-            <Botao
-              titulo="Cadastrar chave Pix"
-              variante="escuro"
-              onPress={() => router.push({ pathname: '/barraca/editar', params: { id: barraca.id } })}
-            />
+            {barraca.meuPapel === 'dono' ? (
+              <>
+                <Aviso tipo="info" texto="Cadastre a chave Pix da barraca para cobrar por aqui com QR ou WhatsApp." />
+                <Botao
+                  titulo="Cadastrar chave Pix"
+                  variante="escuro"
+                  onPress={() => router.push({ pathname: '/barraca/editar', params: { id: barraca.id } })}
+                />
+              </>
+            ) : (
+              <Aviso tipo="info" texto="Peça ao dono para cadastrar a chave Pix." />
+            )}
           </>
         ) : !codigo ? (
           <>

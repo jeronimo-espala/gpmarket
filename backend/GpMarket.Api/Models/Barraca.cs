@@ -19,9 +19,12 @@ public class Barraca
     public bool Ativa { get; set; } = true;
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }
+    public Guid DonoId { get; set; }
+    public Usuario? Dono { get; set; }
 
     public List<BarracaItem> Itens { get; set; } = [];
     public List<Aluguel> Alugueis { get; set; } = [];
+    public List<BarracaAjudante> Ajudantes { get; set; } = [];
 }
 
 public enum TipoChavePix

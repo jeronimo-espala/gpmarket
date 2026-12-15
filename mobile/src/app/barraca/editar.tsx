@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Barraca, BarracaInput, barracasApi } from '../../api/barracas';
 import { mensagemDe } from '../../api/http';
@@ -51,7 +51,7 @@ function paraForm(b: Barraca): Form {
   };
 }
 
-/** Cadastro (sem ?id) e edição (com ?id) da barraca. */
+/** Edição da barraca (?id). Barraca nova só o administrador cria. */
 export default function EditarBarraca() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const router = useRouter();
@@ -62,13 +62,16 @@ export default function EditarBarraca() {
   const [tentou, setTentou] = useState(false);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id) {
+      router.back();
+      return;
+    }
     barracasApi
       .obter(id)
       .then((b) => setForm(paraForm(b)))
       .catch((e) => setErro(mensagemDe(e)))
       .finally(() => setCarregando(false));
-  }, [id]);
+  }, [id, router]);
 
   const set = <K extends keyof Form>(campo: K) => (valor: Form[K]) => setForm((f) => ({ ...f, [campo]: valor }));
 
@@ -81,6 +84,7 @@ export default function EditarBarraca() {
   };
 
   const salvar = async () => {
+    if (!id) return;
     setTentou(true);
     if (Object.values(faltando).some(Boolean)) return;
 
@@ -102,14 +106,8 @@ export default function EditarBarraca() {
     setSalvando(true);
     setErro(null);
     try {
-      if (id) {
-        await barracasApi.atualizar(id, payload);
-        router.back();
-      } else {
-        const nova = await barracasApi.criar(payload);
-        // nova barraca: vai direto montar a tabela de preços
-        router.replace({ pathname: '/barraca/[id]/tabela', params: { id: nova.id } });
-      }
+      await barracasApi.atualizar(id, payload);
+      router.back();
     } catch (e) {
       setErro(mensagemDe(e));
     } finally {
@@ -117,30 +115,11 @@ export default function EditarBarraca() {
     }
   };
 
-  const excluir = () => {
-    if (!id) return;
-    Alert.alert('Excluir barraca', `Excluir "${form.nome}"? Isso não pode ser desfeito.`, [
-      { text: 'Manter', style: 'cancel' },
-      {
-        text: 'Excluir',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await barracasApi.excluir(id);
-            router.dismissTo('/');
-          } catch (e) {
-            setErro(mensagemDe(e));
-          }
-        },
-      },
-    ]);
-  };
-
   return (
     <Tela
-      titulo={id ? 'Editar barraca' : 'Cadastrar barraca'}
+      titulo="Editar barraca"
       onVoltar={() => router.back()}
-      rodape={<Botao titulo={id ? 'Salvar alterações' : 'Cadastrar barraca'} onPress={salvar} carregando={salvando} desabilitado={carregando} />}
+      rodape={<Botao titulo="Salvar alterações" onPress={salvar} carregando={salvando} desabilitado={carregando} />}
     >
       <ScrollView contentContainerStyle={styles.conteudo} keyboardShouldPersistTaps="handled">
         {erro && <Aviso texto={erro} />}
@@ -223,8 +202,6 @@ export default function EditarBarraca() {
           valor={form.ativa}
           onChange={set('ativa')}
         />
-
-        {id && <Botao titulo="Excluir barraca" variante="perigo" onPress={excluir} />}
       </ScrollView>
     </Tela>
   );

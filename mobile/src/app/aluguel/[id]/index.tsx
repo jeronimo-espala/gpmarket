@@ -9,7 +9,9 @@ import { Aviso } from '../../../components/Aviso';
 import { Botao } from '../../../components/Botao';
 import { IconeAcao, Tela } from '../../../components/Tela';
 import { FinalizarFolha } from '../../../features/aluguel/FinalizarFolha';
+import { MapaAteCliente } from '../../../features/aluguel/MapaAteCliente';
 import { MapaPonto } from '../../../features/barraca/MapaPonto';
+import { PRECISAO_ACEITAVEL_M } from '../../../lib/geo';
 import { nomeModalidade, reais } from '../../../lib/formato';
 import { duracao, fimDaCobranca, horario, passouDoBloco, useAgora, valorAte } from '../../../lib/tempo';
 import { abrirWhatsApp } from '../../../lib/whatsapp';
@@ -141,23 +143,15 @@ export default function DetalheAluguel() {
         )
       }
       rodape={
-        aluguel.status === 'finalizado' ? (
-          <Botao
-            titulo="Cobrar com Pix"
-            variante="contorno"
-            onPress={() => router.push({ pathname: '/aluguel/[id]/pix', params: { id: aluguel.id } })}
-          />
-        ) : (
-          ativo && (
-            <>
-              <Botao
-                titulo="Encerrar e cobrar"
-                onPress={() => setFinalizando(true)}
-                extra={<Text style={styles.botaoValor}>{reais(valorAgora)}</Text>}
-              />
-              <Botao titulo="Cancelar aluguel" variante="perigo" onPress={cancelar} carregando={cancelando} />
-            </>
-          )
+        ativo && (
+          <>
+            <Botao
+              titulo="Encerrar e cobrar"
+              onPress={() => setFinalizando(true)}
+              extra={<Text style={styles.botaoValor}>{reais(valorAgora)}</Text>}
+            />
+            <Botao titulo="Cancelar aluguel" variante="perigo" onPress={cancelar} carregando={cancelando} />
+          </>
         )
       }
     >
@@ -206,6 +200,15 @@ export default function DetalheAluguel() {
           aluguel.valorTotal !== aluguel.valorTotalCalculado && (
             <Text style={styles.nota}>Valor combinado. Pela tabela seria {reais(aluguel.valorTotalCalculado)}.</Text>
           )}
+        {/* No histórico o Pix é ação secundária: fica junto do valor, e não fixo no rodapé. */}
+        {aluguel.status === 'finalizado' && (
+          <Botao
+            titulo="Cobrar com Pix"
+            variante="contorno"
+            style={{ marginTop: space.sm }}
+            onPress={() => router.push({ pathname: '/aluguel/[id]/pix', params: { id: aluguel.id } })}
+          />
+        )}
         {estourados.length > 0 && (
           <Aviso
             tipo="info"
@@ -234,13 +237,32 @@ export default function DetalheAluguel() {
         <Text style={styles.secao}>Onde está</Text>
         {temLocal ? (
           <>
-            <View style={styles.mapa}>
-              <MapaPonto ponto={{ latitude: aluguel.latitude!, longitude: aluguel.longitude! }} />
-            </View>
+            {ativo ? (
+              <MapaAteCliente
+                cliente={{ latitude: aluguel.latitude!, longitude: aluguel.longitude! }}
+                precisao={aluguel.precisaoMetros}
+                estiloMapa={styles.mapa}
+              />
+            ) : (
+              <View style={styles.mapa}>
+                <MapaPonto
+                  ponto={{ latitude: aluguel.latitude!, longitude: aluguel.longitude! }}
+                  precisao={aluguel.precisaoMetros}
+                />
+              </View>
+            )}
             <Text style={styles.nota}>
               Enviada pelo cliente às {horario(aluguel.localizacaoEm!, agora)}
-              {aluguel.precisaoMetros != null ? `, precisão de cerca de ${Math.round(aluguel.precisaoMetros)} m` : ''}.
+              {aluguel.precisaoMetros != null
+                ? `, precisão de cerca de ${Math.round(aluguel.precisaoMetros)} m: o cliente está em algum ponto da área amarela`
+                : ''}
+              .
             </Text>
+            {aluguel.precisaoMetros != null && aluguel.precisaoMetros > PRECISAO_ACEITAVEL_M && (
+              <Text style={styles.alerta}>
+                Localização pouco precisa: o cliente pode estar longe do pino. Peça para ele enviar de novo pelo QR.
+              </Text>
+            )}
             <Botao
               titulo="Abrir no app de mapas"
               variante="contorno"
@@ -328,6 +350,7 @@ const styles = StyleSheet.create({
   },
   placarMenor: { fontSize: size.titulo, color: 'rgba(255,255,255,0.72)' },
   nota: { fontFamily: fonts.texto, fontSize: size.pequeno, lineHeight: 20, color: colors.tintaSuave, marginBottom: space.sm },
+  alerta: { fontFamily: fonts.textoForte, fontSize: size.pequeno, lineHeight: 20, color: colors.sinal, marginBottom: space.sm },
   secao: {
     fontFamily: fonts.titulo,
     fontSize: size.destaque + 2,

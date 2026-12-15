@@ -5,7 +5,8 @@ public enum TipoFalha
     NaoEncontrado, // 404
     Invalido,      // 400: dados que não fazem sentido (ex: preço de outra barraca)
     Conflito,      // 409: ação não permitida no estado atual (ex: finalizar aluguel já finalizado)
-    Expirado       // 410: link do cliente de um aluguel que não está mais ativo
+    Expirado,      // 410: link do cliente de um aluguel que não está mais ativo
+    NaoAutorizado  // 401: login inválido ou sessão ausente
 }
 
 /// <summary>

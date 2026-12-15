@@ -17,7 +17,8 @@ public record BarracaResponse(
     string? PixChave,
     bool Ativa,
     DateTime CriadoEm,
-    DateTime AtualizadoEm);
+    DateTime AtualizadoEm,
+    string MeuPapel);
 
 public record BarracaRequest(
     [Required, StringLength(120, MinimumLength = 2)] string Nome,

@@ -1,4 +1,5 @@
 using GpMarket.Api.Dtos;
+using GpMarket.Api.Seguranca;
 using GpMarket.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,33 +10,25 @@ namespace GpMarket.Api.Controllers;
 public class BarracasController(IBarracaService service) : ControllerBase
 {
     // GET api/barracas?busca=xxx&apenasAtivas=true
+    // Só traz as barracas do usuário logado (dono ou ajudante).
     [HttpGet]
     public async Task<ActionResult<List<BarracaResponse>>> Listar(
         [FromQuery] string? busca, [FromQuery] bool apenasAtivas = false)
-        => Ok(await service.ListarAsync(busca, apenasAtivas));
+        => Ok(await service.ListarAsync(User.UsuarioId(), busca, apenasAtivas));
 
     [HttpGet("{id:guid}")]
+    [AcessoBarraca(OrigemBarraca.Barraca, "id")]
     public async Task<ActionResult<BarracaResponse>> Obter(Guid id)
     {
-        var barraca = await service.ObterAsync(id);
+        var barraca = await service.ObterAsync(id, HttpContext.PapelNaBarraca());
         return barraca is null ? NotFound() : Ok(barraca);
-    }
-
-    [HttpPost]
-    public async Task<ActionResult<BarracaResponse>> Criar(BarracaRequest request)
-    {
-        var barraca = await service.CriarAsync(request);
-        return CreatedAtAction(nameof(Obter), new { id = barraca.Id }, barraca);
     }
 
     [HttpPut("{id:guid}")]
+    [AcessoBarraca(OrigemBarraca.Barraca, "id", soDono: true)]
     public async Task<ActionResult<BarracaResponse>> Atualizar(Guid id, BarracaRequest request)
     {
-        var barraca = await service.AtualizarAsync(id, request);
+        var barraca = await service.AtualizarAsync(id, request, HttpContext.PapelNaBarraca());
         return barraca is null ? NotFound() : Ok(barraca);
     }
-
-    [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Excluir(Guid id)
-        => await service.ExcluirAsync(id) ? NoContent() : NotFound();
 }

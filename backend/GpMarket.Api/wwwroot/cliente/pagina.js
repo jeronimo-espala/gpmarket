@@ -151,19 +151,54 @@ async function carregar(silencioso) {
 
 // ---------- Localização ----------
 
-function lerPosicao(tempoLimite) {
-  return new Promise((ok, falha) =>
-    navigator.geolocation.getCurrentPosition(ok, falha, { enableHighAccuracy: true, timeout: tempoLimite, maximumAge: 0 }));
+// Acima disto a leitura veio do Wi-Fi ou da antena, não do GPS: o pino cairia na rua ou no mar.
+// O mesmo limite do app (PRECISAO_ACEITAVEL_M no geo.ts).
+const PRECISAO_ACEITAVEL_M = 50;
+// Com isto já dá para achar o guarda-sol: para de procurar e envia.
+const PRECISAO_BOA_M = 15;
+
+// A primeira leitura costuma ser a pior (Wi-Fi/antena). Fica ouvindo o GPS e guarda a melhor,
+// até ficar boa ou acabar o tempo. Sem nenhuma leitura no tempo: falha com código 3 (tempo esgotado).
+function melhorPosicao(tempoLimite, aoMelhorar) {
+  return new Promise((ok, falha) => {
+    let melhor = null, acabou = false, id = null, relogio = null;
+    const fim = (erro) => {
+      if (acabou) return;
+      acabou = true;
+      if (id !== null) navigator.geolocation.clearWatch(id);
+      clearTimeout(relogio);
+      if (melhor) ok(melhor);
+      else falha(erro || { code: 3 });
+    };
+    id = navigator.geolocation.watchPosition((pos) => {
+      if (acabou || (melhor && pos.coords.accuracy >= melhor.coords.accuracy)) return;
+      melhor = pos;
+      if (aoMelhorar) aoMelhorar(pos.coords.accuracy);
+      if (pos.coords.accuracy <= PRECISAO_BOA_M) fim();
+    }, (e) => {
+      if (e.code === 1) fim(e); // negou a permissão: não adianta esperar
+    }, { enableHighAccuracy: true, maximumAge: 0 });
+    if (acabou) navigator.geolocation.clearWatch(id); // achou na hora, antes de ter o id
+    else relogio = setTimeout(fim, tempoLimite);
+  });
 }
 
-async function enviarPosicao(tempoLimite) {
-  const pos = await lerPosicao(tempoLimite);
+// Só envia leitura de GPS. Uma leitura ruim falha com 'impreciso' e não apaga a que a barraca já tem.
+async function enviarPosicao(tempoLimite, aoMelhorar) {
+  const pos = await melhorPosicao(tempoLimite, aoMelhorar);
+  if (pos.coords.accuracy > PRECISAO_ACEITAVEL_M) {
+    const erro = new Error('impreciso');
+    erro.precisao = pos.coords.accuracy;
+    throw erro;
+  }
   await chamar('/localizacao', 'PUT', {
     latitude: pos.coords.latitude,
     longitude: pos.coords.longitude,
     precisaoMetros: pos.coords.accuracy,
   });
 }
+
+const formatarMetros = (m) => m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m)} m`;
 
 const podeLocalizar = () => window.isSecureContext && !!navigator.geolocation;
 
@@ -179,12 +214,17 @@ async function enviarLocalizacao() {
   }
 
   try {
-    await ocupado($('enviar'), 'Procurando você...', () => enviarPosicao(20000));
+    await ocupado($('enviar'), 'Procurando você...', () => enviarPosicao(20000, (precisao) => {
+      if (precisao > PRECISAO_BOA_M) $('enviar').lastChild.textContent = ` Melhorando a precisão (${Math.round(precisao)} m)...`;
+    }));
     if (navigator.vibrate) navigator.vibrate(60);
     mostrarEnviado(true);
   } catch (e) {
     if (e.message === 'encerrado') return;
-    if (e.code === 1) {
+    if (e.message === 'impreciso') {
+      mostrarErro(caixa, `O celular só achou você com precisão de ${formatarMetros(e.precisao)}: o pino poderia cair longe.`,
+        'Ligue o GPS (no iPhone, a "Localização precisa"), fique num lugar aberto, longe de coberturas, e tente de novo.');
+    } else if (e.code === 1) {
       mostrarErro(caixa, 'Você não permitiu a localização.',
         'Toque no cadeado ao lado do endereço, libere a Localização e tente de novo.');
     } else if (e.code === 2 || e.code === 3) {

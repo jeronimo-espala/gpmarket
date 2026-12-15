@@ -1,4 +1,5 @@
 using GpMarket.Api.Dtos;
+using GpMarket.Api.Seguranca;
 using GpMarket.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,23 +10,27 @@ namespace GpMarket.Api.Controllers;
 public class AlugueisController(IAluguelService service) : ControllerBase
 {
     // GET api/barracas/{barracaId}/disponibilidade
+    [AcessoBarraca(OrigemBarraca.Barraca, "barracaId")]
     [HttpGet("api/barracas/{barracaId:guid}/disponibilidade")]
     public async Task<ActionResult<List<DisponibilidadeItemResponse>>> Disponibilidade(Guid barracaId)
         => this.Responder(await service.DisponibilidadeAsync(barracaId));
 
     // GET api/barracas/{barracaId}/alugueis?status=ativo
+    [AcessoBarraca(OrigemBarraca.Barraca, "barracaId")]
     [HttpGet("api/barracas/{barracaId:guid}/alugueis")]
     public async Task<ActionResult<List<AluguelResponse>>> Listar(Guid barracaId, [FromQuery] string? status)
         => this.Responder(await service.ListarAsync(barracaId, status));
 
+    [AcessoBarraca(OrigemBarraca.Barraca, "barracaId")]
     [HttpPost("api/barracas/{barracaId:guid}/alugueis")]
     public async Task<ActionResult<AluguelResponse>> Criar(Guid barracaId, CriarAluguelRequest request)
     {
-        var resultado = await service.CriarAsync(barracaId, request);
+        var resultado = await service.CriarAsync(barracaId, User.UsuarioId(), request);
         if (!resultado.Sucesso) return this.Responder(resultado);
         return CreatedAtAction(nameof(Obter), new { id = resultado.Valor!.Id }, resultado.Valor);
     }
 
+    [AcessoBarraca(OrigemBarraca.Aluguel, "id")]
     [HttpGet("api/alugueis/{id:guid}")]
     public async Task<ActionResult<AluguelResponse>> Obter(Guid id)
     {
@@ -34,16 +39,19 @@ public class AlugueisController(IAluguelService service) : ControllerBase
     }
 
     // Body opcional: { "valorTotal": 70.00 } quando o valor foi negociado com o cliente.
+    [AcessoBarraca(OrigemBarraca.Aluguel, "id")]
     [HttpPost("api/alugueis/{id:guid}/finalizar")]
     public async Task<ActionResult<AluguelResponse>> Finalizar(Guid id, FinalizarAluguelRequest? request)
-        => this.Responder(await service.FinalizarAsync(id, request ?? new FinalizarAluguelRequest(null)));
+        => this.Responder(await service.FinalizarAsync(id, User.UsuarioId(), request ?? new FinalizarAluguelRequest(null)));
 
     // O cliente pediu para encerrar pela página do QR, mas avisou o dono que vai ficar mais.
+    [AcessoBarraca(OrigemBarraca.Aluguel, "id")]
     [HttpDelete("api/alugueis/{id:guid}/pedido-encerramento")]
     public async Task<ActionResult<AluguelResponse>> DesfazerPedidoEncerramento(Guid id)
         => this.Responder(await service.DesfazerPedidoEncerramentoAsync(id));
 
+    [AcessoBarraca(OrigemBarraca.Aluguel, "id")]
     [HttpPost("api/alugueis/{id:guid}/cancelar")]
     public async Task<ActionResult<AluguelResponse>> Cancelar(Guid id)
-        => this.Responder(await service.CancelarAsync(id));
+        => this.Responder(await service.CancelarAsync(id, User.UsuarioId()));
 }

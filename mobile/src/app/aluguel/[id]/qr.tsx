@@ -75,7 +75,9 @@ export default function QrAluguel() {
   const recebida = aluguel?.latitude != null;
 
   const mensagem = (link: string) =>
-    `Seu aluguel na praia: ${link}\n\nAbra o link para enviar sua localização e, quando terminar, pedir para encerrar.`;
+    `Oi! Aqui está o seu aluguel na praia 🏖️\n${link}\n\n` +
+    `📍 Toque no link e envie sua localização, assim a gente te acha na areia.\n\n` +
+    `👋 E quando for embora da praia, é só pedir pra encerrar na mesma página!`;
 
   const compartilhar = () => {
     if (!aluguel) return;

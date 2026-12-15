@@ -11,6 +11,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Aluguel> Alugueis => Set<Aluguel>();
     public DbSet<AluguelItem> AluguelItens => Set<AluguelItem>();
     public DbSet<BarracaDispositivo> BarracaDispositivos => Set<BarracaDispositivo>();
+    public DbSet<Usuario> Usuarios => Set<Usuario>();
+    public DbSet<Sessao> Sessoes => Set<Sessao>();
+    public DbSet<BarracaAjudante> BarracaAjudantes => Set<BarracaAjudante>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -33,7 +36,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(b => b.Ativa).HasColumnName("ativa").HasDefaultValue(true);
             e.Property(b => b.CriadoEm).HasColumnName("criado_em");
             e.Property(b => b.AtualizadoEm).HasColumnName("atualizado_em");
+            e.Property(b => b.DonoId).HasColumnName("dono_id");
             e.HasIndex(b => new { b.Cidade, b.Praia });
+            e.HasIndex(b => b.DonoId);
+            // Usuário não é apagado: sem cascade.
+            e.HasOne(b => b.Dono)
+                .WithMany()
+                .HasForeignKey(b => b.DonoId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<BarracaItem>(e =>
@@ -99,8 +109,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(a => a.ValorTotal).HasColumnName("valor_total").HasPrecision(10, 2);
             e.Property(a => a.CriadoEm).HasColumnName("criado_em");
             e.Property(a => a.AtualizadoEm).HasColumnName("atualizado_em");
+            e.Property(a => a.CriadoPorId).HasColumnName("criado_por_id");
+            e.Property(a => a.EncerradoPorId).HasColumnName("encerrado_por_id");
             e.HasIndex(a => a.CodigoAcesso).IsUnique();
             e.HasIndex(a => new { a.BarracaId, a.Status });
+            e.HasIndex(a => new { a.BarracaId, a.FinalizadoEm });
+            e.HasOne(a => a.CriadoPor).WithMany().HasForeignKey(a => a.CriadoPorId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(a => a.EncerradoPor).WithMany().HasForeignKey(a => a.EncerradoPorId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(a => a.Barraca)
                 .WithMany(b => b.Alugueis)
                 .HasForeignKey(a => a.BarracaId)
@@ -144,12 +159,72 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasConversion(new EnumTextoConverter<PlataformaDispositivo>(EnumTextos.Plataforma));
             e.Property(d => d.CriadoEm).HasColumnName("criado_em");
             e.Property(d => d.AtualizadoEm).HasColumnName("atualizado_em");
-            e.HasIndex(d => d.TokenPush).IsUnique();
+            e.Property(d => d.UsuarioId).HasColumnName("usuario_id");
+            e.HasIndex(d => new { d.TokenPush, d.BarracaId }).IsUnique();
             e.HasIndex(d => d.BarracaId);
+            e.HasIndex(d => d.UsuarioId);
+            e.HasOne<Usuario>()
+                .WithMany()
+                .HasForeignKey(d => d.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
             e.HasOne(d => d.Barraca)
                 .WithMany()
                 .HasForeignKey(d => d.BarracaId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Usuario>(e =>
+        {
+            e.ToTable("usuarios");
+            e.HasKey(u => u.Id);
+            e.Property(u => u.Id).HasColumnName("id");
+            e.Property(u => u.Nome).HasColumnName("nome").HasMaxLength(120).IsRequired();
+            e.Property(u => u.Login).HasColumnName("usuario").HasMaxLength(60).IsRequired();
+            e.Property(u => u.SenhaHash).HasColumnName("senha_hash").HasMaxLength(255).IsRequired();
+            e.Property(u => u.Papel).HasColumnName("papel").HasMaxLength(10)
+                .HasConversion(new EnumTextoConverter<PapelUsuario>(EnumTextos.PapelUsuario));
+            e.Property(u => u.Cpf).HasColumnName("cpf").HasMaxLength(11).IsFixedLength();
+            e.Property(u => u.Telefone).HasColumnName("telefone").HasMaxLength(20);
+            e.Property(u => u.Email).HasColumnName("email").HasMaxLength(254);
+            e.Property(u => u.Ativo).HasColumnName("ativo");
+            e.Property(u => u.CriadoEm).HasColumnName("criado_em");
+            e.Property(u => u.AtualizadoEm).HasColumnName("atualizado_em");
+        });
+
+        modelBuilder.Entity<Sessao>(e =>
+        {
+            e.ToTable("sessoes");
+            e.HasKey(s => s.Id);
+            e.Property(s => s.Id).HasColumnName("id");
+            e.Property(s => s.UsuarioId).HasColumnName("usuario_id");
+            e.Property(s => s.TokenHash).HasColumnName("token_hash").HasMaxLength(64).IsFixedLength().IsRequired();
+            e.Property(s => s.CriadoEm).HasColumnName("criado_em");
+            e.Property(s => s.ExpiraEm).HasColumnName("expira_em");
+            e.Property(s => s.UltimoUsoEm).HasColumnName("ultimo_uso_em");
+            e.HasIndex(s => s.TokenHash).IsUnique();
+            e.HasIndex(s => s.UsuarioId);
+            e.HasOne(s => s.Usuario)
+                .WithMany()
+                .HasForeignKey(s => s.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<BarracaAjudante>(e =>
+        {
+            e.ToTable("barraca_ajudantes");
+            e.HasKey(a => new { a.BarracaId, a.UsuarioId });
+            e.Property(a => a.BarracaId).HasColumnName("barraca_id");
+            e.Property(a => a.UsuarioId).HasColumnName("usuario_id");
+            e.Property(a => a.CriadoEm).HasColumnName("criado_em");
+            e.HasIndex(a => a.UsuarioId);
+            e.HasOne<Barraca>()
+                .WithMany(b => b.Ajudantes)
+                .HasForeignKey(a => a.BarracaId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(a => a.Usuario)
+                .WithMany()
+                .HasForeignKey(a => a.UsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }
