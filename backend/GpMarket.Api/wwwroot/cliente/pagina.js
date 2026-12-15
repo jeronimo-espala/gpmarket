@@ -98,6 +98,9 @@ async function chamar(caminho, metodo, corpo) {
 
 // ---------- Tela ----------
 
+/** Se a barraca usa a localização do cliente (vem da API a cada carga). */
+let localizacaoAtiva = true;
+
 function mostrarEnviado(enviado) {
   $('pedir').hidden = enviado;
   $('enviado').hidden = !enviado;
@@ -128,7 +131,14 @@ function desenhar(a) {
   $('cabecalho').hidden = false;
   $('carregando').hidden = true;
   $('aluguel').hidden = false;
-  mostrarEnviado(a.localizacaoEnviada);
+  localizacaoAtiva = a.localizacaoAtiva !== false;
+  if (!localizacaoAtiva) {
+    // Barraca sem localização do cliente: a página serve só para pedir o encerramento.
+    $('pedir').hidden = true;
+    $('enviado').hidden = true;
+  } else {
+    mostrarEnviado(a.localizacaoEnviada);
+  }
   mostrarPedido(a.encerramentoSolicitadoEm);
 }
 
@@ -246,7 +256,7 @@ async function pedirEncerramento() {
     await ocupado($('confirmar'), 'Avisando a barraca...', async () => {
       await chamar('/pedido-encerramento', 'PUT');
       // Ajuda a barraca a achar o cliente; se o GPS falhar, o pedido já foi feito mesmo assim.
-      if (podeLocalizar()) {
+      if (localizacaoAtiva && podeLocalizar()) {
         try {
           await enviarPosicao(10000);
           mostrarEnviado(true);
