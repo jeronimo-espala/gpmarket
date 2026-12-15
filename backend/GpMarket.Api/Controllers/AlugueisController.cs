@@ -44,6 +44,18 @@ public class AlugueisController(IAluguelService service) : ControllerBase
     public async Task<ActionResult<AluguelResponse>> Finalizar(Guid id, FinalizarAluguelRequest? request)
         => this.Responder(await service.FinalizarAsync(id, User.UsuarioId(), request ?? new FinalizarAluguelRequest(null)));
 
+    // O dono confirmou que recebeu ("Recebi"); repetir não muda a hora do primeiro recebimento.
+    [AcessoBarraca(OrigemBarraca.Aluguel, "id")]
+    [HttpPost("api/alugueis/{id:guid}/recebido")]
+    public async Task<ActionResult<AluguelResponse>> Receber(Guid id, FormaPagamentoRequest request)
+        => this.Responder(await service.ReceberAsync(id, request));
+
+    // Corrige a forma de pagamento sem mexer em quando foi pago.
+    [AcessoBarraca(OrigemBarraca.Aluguel, "id")]
+    [HttpPut("api/alugueis/{id:guid}/forma-pagamento")]
+    public async Task<ActionResult<AluguelResponse>> TrocarFormaPagamento(Guid id, FormaPagamentoRequest request)
+        => this.Responder(await service.TrocarFormaPagamentoAsync(id, request));
+
     // O cliente pediu para encerrar pela página do QR, mas avisou o dono que vai ficar mais.
     [AcessoBarraca(OrigemBarraca.Aluguel, "id")]
     [HttpDelete("api/alugueis/{id:guid}/pedido-encerramento")]

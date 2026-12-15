@@ -95,4 +95,154 @@ public class AluguelServicePagamentoTests
         Assert.Null(a.PagoEm);
         Assert.Equal(FormaPagamento.Cartao, a.FormaPagamento);
     }
+
+    private async Task<Guid> CriarId(bool pagarNoFim, string? forma = null, decimal? valorPago = null, bool recebido = false)
+    {
+        var (r, _) = await Criar(pagarNoFim, forma, valorPago, recebido);
+        Assert.True(r.Sucesso);
+        return r.Valor!.Id;
+    }
+
+    private Aluguel Buscar(Guid id) => repo.Alugueis.Single(a => a.Id == id);
+
+    [Fact]
+    public async Task Finalizar_pago_agora_mantem_valor_total()
+    {
+        var id = await CriarId(false, "pix", 100m, true);
+
+        var r = await Service.FinalizarAsync(id, usuario, new FinalizarAluguelRequest(250m));
+
+        Assert.True(r.Sucesso);
+        var a = Buscar(id);
+        Assert.Equal(100m, a.ValorTotal);
+        Assert.Equal(StatusAluguel.Finalizado, a.Status);
+    }
+
+    [Fact]
+    public async Task Finalizar_no_fim_com_recebido_grava_forma_e_hora()
+    {
+        var id = await CriarId(true);
+
+        var r = await Service.FinalizarAsync(id, usuario, new FinalizarAluguelRequest(70m, "cartao", true));
+
+        Assert.True(r.Sucesso);
+        var a = Buscar(id);
+        Assert.Equal(70m, a.ValorTotal);
+        Assert.Equal(FormaPagamento.Cartao, a.FormaPagamento);
+        Assert.Equal(a.FinalizadoEm, a.PagoEm);
+    }
+
+    [Fact]
+    public async Task Finalizar_no_fim_pix_sem_recebido_fica_a_receber()
+    {
+        var id = await CriarId(true);
+
+        var r = await Service.FinalizarAsync(id, usuario, new FinalizarAluguelRequest(70m, "pix", false));
+
+        Assert.True(r.Sucesso);
+        var a = Buscar(id);
+        Assert.Null(a.PagoEm);
+        Assert.Equal(FormaPagamento.Pix, a.FormaPagamento);
+    }
+
+    [Fact]
+    public async Task Finalizar_recebido_sem_forma_e_invalido()
+    {
+        var id = await CriarId(true);
+
+        var r = await Service.FinalizarAsync(id, usuario, new FinalizarAluguelRequest(70m, null, true));
+
+        Assert.False(r.Sucesso);
+        Assert.Equal(TipoFalha.Invalido, r.Falha);
+        Assert.Equal(StatusAluguel.Ativo, Buscar(id).Status);
+    }
+
+    [Fact]
+    public async Task Finalizar_forma_invalida_nao_encerra()
+    {
+        var id = await CriarId(true);
+
+        var r = await Service.FinalizarAsync(id, usuario, new FinalizarAluguelRequest(70m, "boleto", false));
+
+        Assert.Equal(TipoFalha.Invalido, r.Falha);
+        Assert.Equal(StatusAluguel.Ativo, Buscar(id).Status);
+    }
+
+    [Fact]
+    public async Task Receber_marca_pago_e_forma()
+    {
+        var id = await CriarId(false, "pix", 100m);
+
+        var r = await Service.ReceberAsync(id, new FormaPagamentoRequest("pix"));
+
+        Assert.True(r.Sucesso);
+        var a = Buscar(id);
+        Assert.NotNull(a.PagoEm);
+        Assert.Equal(FormaPagamento.Pix, a.FormaPagamento);
+    }
+
+    [Fact]
+    public async Task Receber_duas_vezes_mantem_a_primeira_hora()
+    {
+        var id = await CriarId(false, "pix", 100m);
+
+        Assert.True((await Service.ReceberAsync(id, new FormaPagamentoRequest("pix"))).Sucesso);
+        var primeira = Buscar(id).PagoEm;
+        Assert.True((await Service.ReceberAsync(id, new FormaPagamentoRequest("dinheiro"))).Sucesso);
+
+        var a = Buscar(id);
+        Assert.Equal(primeira, a.PagoEm);
+        Assert.Equal(FormaPagamento.Dinheiro, a.FormaPagamento);
+    }
+
+    [Fact]
+    public async Task Receber_cancelado_da_conflito()
+    {
+        var id = await CriarId(false, "pix", 100m);
+        await Service.CancelarAsync(id, usuario);
+
+        var r = await Service.ReceberAsync(id, new FormaPagamentoRequest("pix"));
+
+        Assert.Equal(TipoFalha.Conflito, r.Falha);
+        Assert.Null(Buscar(id).PagoEm);
+    }
+
+    [Fact]
+    public async Task Receber_inexistente_e_forma_invalida()
+    {
+        Assert.Equal(TipoFalha.NaoEncontrado,
+            (await Service.ReceberAsync(Guid.NewGuid(), new FormaPagamentoRequest("pix"))).Falha);
+
+        var id = await CriarId(false, "pix", 100m);
+        Assert.Equal(TipoFalha.Invalido, (await Service.ReceberAsync(id, new FormaPagamentoRequest(" "))).Falha);
+        Assert.Equal(TipoFalha.Invalido, (await Service.ReceberAsync(id, new FormaPagamentoRequest("boleto"))).Falha);
+        Assert.Null(Buscar(id).PagoEm);
+    }
+
+    [Fact]
+    public async Task Trocar_forma_nao_mexe_em_pago_em()
+    {
+        var id = await CriarId(false, "pix", 100m, true);
+        var pagoEm = Buscar(id).PagoEm;
+
+        var r = await Service.TrocarFormaPagamentoAsync(id, new FormaPagamentoRequest("dinheiro"));
+
+        Assert.True(r.Sucesso);
+        var a = Buscar(id);
+        Assert.Equal(FormaPagamento.Dinheiro, a.FormaPagamento);
+        Assert.Equal(pagoEm, a.PagoEm);
+    }
+
+    [Fact]
+    public async Task Trocar_forma_vale_no_historico_e_nao_em_cancelado()
+    {
+        var finalizado = await CriarId(true);
+        await Service.FinalizarAsync(finalizado, usuario, new FinalizarAluguelRequest(null));
+        Assert.True((await Service.TrocarFormaPagamentoAsync(finalizado, new FormaPagamentoRequest("cartao"))).Sucesso);
+
+        var cancelado = await CriarId(true);
+        await Service.CancelarAsync(cancelado, usuario);
+        Assert.Equal(TipoFalha.Conflito,
+            (await Service.TrocarFormaPagamentoAsync(cancelado, new FormaPagamentoRequest("cartao"))).Falha);
+    }
 }

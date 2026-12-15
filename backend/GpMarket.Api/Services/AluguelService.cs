@@ -71,7 +71,7 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
 
         var pagarNoFim = request.PagarNoFim ?? true;
         FormaPagamento? forma = null;
-        if (request.FormaPagamento is not null)
+        if (Limpar(request.FormaPagamento) is not null)
         {
             if (!TryForma(request.FormaPagamento, out var f))
                 return Resultado<AluguelResponse>.Erro(TipoFalha.Invalido, MensagemFormaInvalida);
@@ -160,13 +160,28 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
             return Resultado<AluguelResponse>.Erro(TipoFalha.Conflito,
                 $"Aluguel já está {EnumTextos.StatusAluguel[aluguel.Status]}.");
 
+        // Valida antes de mexer no aluguel: falha deixa tudo como está.
+        FormaPagamento? forma = null;
+        if (Limpar(request.FormaPagamento) is not null)
+        {
+            if (!TryForma(request.FormaPagamento, out var f))
+                return Resultado<AluguelResponse>.Erro(TipoFalha.Invalido, MensagemFormaInvalida);
+            forma = f;
+        }
+        if (request.Recebido && forma is null && aluguel.FormaPagamento is null)
+            return Resultado<AluguelResponse>.Erro(TipoFalha.Invalido, "Escolha a forma de pagamento.");
+
         var agora = DateTime.UtcNow;
         aluguel.Status = StatusAluguel.Finalizado;
         aluguel.FinalizadoEm = agora;
         aluguel.EncerradoPorId = usuarioId;
-        // Valor negociado com o cliente, ou o calculado pela regra (até o pedido do cliente, se houve).
-        aluguel.ValorTotal = request.ValorTotal
-            ?? CalculoAluguel.ValorTotal(aluguel.Itens, aluguel.IniciadoEm, aluguel.FimDaCobranca(agora));
+        // Pago na criação: o valor cobrado não muda. Senão, o negociado com o cliente, ou o calculado
+        // pela regra (até o pedido do cliente, se houve).
+        if (aluguel.PagarNoFim)
+            aluguel.ValorTotal = request.ValorTotal
+                ?? CalculoAluguel.ValorTotal(aluguel.Itens, aluguel.IniciadoEm, aluguel.FimDaCobranca(agora));
+        if (forma is not null) aluguel.FormaPagamento = forma;
+        if (request.Recebido) aluguel.PagoEm ??= agora;
         aluguel.AtualizadoEm = agora;
 
         await repository.AtualizarAsync(aluguel);
@@ -187,6 +202,33 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
         aluguel.FinalizadoEm = agora;
         aluguel.EncerradoPorId = usuarioId;
         aluguel.ValorTotal = null;
+        aluguel.AtualizadoEm = agora;
+
+        await repository.AtualizarAsync(aluguel);
+        return Resultado<AluguelResponse>.Ok(ToResponse(aluguel));
+    }
+
+    public Task<Resultado<AluguelResponse>> ReceberAsync(Guid id, FormaPagamentoRequest request) =>
+        GravarPagamentoAsync(id, request, confirmaRecebimento: true);
+
+    public Task<Resultado<AluguelResponse>> TrocarFormaPagamentoAsync(Guid id, FormaPagamentoRequest request) =>
+        GravarPagamentoAsync(id, request, confirmaRecebimento: false);
+
+    private async Task<Resultado<AluguelResponse>> GravarPagamentoAsync(
+        Guid id, FormaPagamentoRequest request, bool confirmaRecebimento)
+    {
+        var aluguel = await repository.ObterPorIdAsync(id);
+        if (aluguel is null)
+            return Resultado<AluguelResponse>.Erro(TipoFalha.NaoEncontrado, "Aluguel não encontrado.");
+        if (aluguel.Status == StatusAluguel.Cancelado)
+            return Resultado<AluguelResponse>.Erro(TipoFalha.Conflito, "Aluguel cancelado.");
+        if (!TryForma(request.FormaPagamento, out var forma))
+            return Resultado<AluguelResponse>.Erro(TipoFalha.Invalido, MensagemFormaInvalida);
+
+        var agora = DateTime.UtcNow;
+        aluguel.FormaPagamento = forma;
+        // Receber de novo não muda a hora: vale o primeiro recebimento.
+        if (confirmaRecebimento) aluguel.PagoEm ??= agora;
         aluguel.AtualizadoEm = agora;
 
         await repository.AtualizarAsync(aluguel);

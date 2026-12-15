@@ -25,8 +25,15 @@ public record CriarAluguelItemRequest(
     [Range(typeof(decimal), "0", "99999999")] decimal? ValorUnitario);
 
 /// <param name="ValorTotal">Valor negociado com o cliente. Vazio = valor calculado pela regra.</param>
+/// <param name="FormaPagamento">pix, dinheiro ou cartao. Obrigatória quando Recebido.</param>
+/// <param name="Recebido">O dono já recebeu o pagamento ao encerrar.</param>
 public record FinalizarAluguelRequest(
-    [Range(typeof(decimal), "0", "99999999")] decimal? ValorTotal);
+    [Range(typeof(decimal), "0", "99999999")] decimal? ValorTotal,
+    string? FormaPagamento = null,
+    bool Recebido = false);
+
+/// <param name="FormaPagamento">pix, dinheiro ou cartao.</param>
+public record FormaPagamentoRequest([Required] string? FormaPagamento);
 
 public record AluguelResponse(
     Guid Id,
