@@ -12,6 +12,7 @@ import { Escolha as EscolhaBotoes } from '../../components/Escolha';
 import { Tela } from '../../components/Tela';
 import { lerValor, nomeModalidade, reais, valorParaCampo } from '../../lib/formato';
 import { FORMAS, valorPrimeiroBloco } from '../../lib/pagamento';
+import { textoLivres } from '../../lib/estoque';
 import { colors, fonts, raio, size, space, toque } from '../../theme';
 
 /** O que foi escolhido de um item: a opção de preço, quantas unidades e, se mudou, o valor combinado. */
@@ -226,7 +227,7 @@ function CartaoItem({ item, escolha, onEscolher, onMudar, mostrarErro }: CartaoP
           {item.nome}
         </Text>
         <Text style={[styles.livres, livres <= 0 && { color: colors.sinal }]}>
-          {livres <= 0 ? 'nenhum livre' : `${livres} de ${item.quantidadeTotal} livres`}
+          {textoLivres(item)}
         </Text>
       </View>
 

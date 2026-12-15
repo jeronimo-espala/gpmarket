@@ -12,10 +12,10 @@ public interface IAluguelRepository
     /// <summary>Unidades em aluguéis ativos, por barraca_item_id.</summary>
     Task<Dictionary<Guid, int>> QuantidadesAlugadasAsync(Guid barracaId);
 
-    /// <summary>Preços pelos ids, com o item carregado.</summary>
     /// <summary>Soma das reposições de cada item da barraca lançadas a partir de <paramref name="desdeUtc"/>.</summary>
     Task<Dictionary<Guid, int>> ReposicoesDesdeAsync(Guid barracaId, DateTime desdeUtc);
 
+    /// <summary>Preços pelos ids, com o item carregado.</summary>
     Task<List<BarracaPreco>> ObterPrecosAsync(IEnumerable<Guid> ids);
 
     Task<bool> CodigoAcessoExisteAsync(string codigoAcesso);
