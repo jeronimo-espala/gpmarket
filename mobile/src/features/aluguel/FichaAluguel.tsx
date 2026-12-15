@@ -7,7 +7,8 @@ import { aReceber } from '../../lib/pagamento';
 import { duracao, fimDaCobranca, horario, passouDoBloco, valorAte } from '../../lib/tempo';
 import { colors, fonts, size, space } from '../../theme';
 
-type Props = { aluguel: Aluguel; agora: number; onPress: () => void };
+/** localizacao: se a barraca usa a localização do cliente (senão a linha de localização some). */
+type Props = { aluguel: Aluguel; agora: number; localizacao: boolean; onPress: () => void };
 
 /** "2 Guarda-sol, 4 Cadeira de praia". */
 export const resumoItens = (a: Pick<Aluguel, 'itens'>) => a.itens.map((i) => `${i.quantidade} ${i.nome}`).join(', ');
@@ -16,7 +17,7 @@ export const resumoItens = (a: Pick<Aluguel, 'itens'>) => a.itens.map((i) => `${
  * Ficha de um aluguel ativo: o canhoto que o dono olharia para saber quanto cobrar.
  * Toldo listrado no topo, tempo e valor correndo em números grandes.
  */
-export function FichaAluguel({ aluguel, agora, onPress }: Props) {
+export function FichaAluguel({ aluguel, agora, localizacao, onPress }: Props) {
   // Se o cliente pediu para encerrar, tempo e valor ficam parados na hora do pedido.
   const pedido = aluguel.encerramentoSolicitadoEm;
   const fim = fimDaCobranca(aluguel, agora);
@@ -80,14 +81,18 @@ export function FichaAluguel({ aluguel, agora, onPress }: Props) {
           {resumoItens(aluguel)}
         </Text>
         <View style={styles.local}>
-          <MaterialCommunityIcons
-            name={temLocal ? 'map-marker-check' : 'map-marker-question-outline'}
-            size={18}
-            color={temLocal ? colors.pago : colors.tintaSuave}
-          />
-          <Text style={[styles.localTexto, temLocal && { color: colors.pago }]}>
-            {temLocal ? 'Localização recebida' : 'Cliente ainda não enviou a localização'}
-          </Text>
+          {localizacao && (
+            <>
+              <MaterialCommunityIcons
+                name={temLocal ? 'map-marker-check' : 'map-marker-question-outline'}
+                size={18}
+                color={temLocal ? colors.pago : colors.tintaSuave}
+              />
+              <Text style={[styles.localTexto, temLocal && { color: colors.pago }]}>
+                {temLocal ? 'Localização recebida' : 'Cliente ainda não enviou a localização'}
+              </Text>
+            </>
+          )}
           {falta && <Text style={noFim ? styles.seloNoFim : styles.seloAReceber}>{selo}</Text>}
         </View>
       </View>

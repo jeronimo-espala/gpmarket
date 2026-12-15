@@ -15,13 +15,15 @@ export type Barraca = {
   pixTipoChave: TipoChavePix | null;
   pixChave: string | null;
   ativa: boolean;
+  /** Se o cliente envia a localização pelo link do aluguel. Só o admin muda. */
+  localizacaoCliente: boolean;
   criadoEm: string;
   atualizadoEm: string;
   /** Papel de quem está logado nesta barraca. */
   meuPapel: 'dono' | 'ajudante';
 };
 
-export type BarracaInput = Omit<Barraca, 'id' | 'criadoEm' | 'atualizadoEm' | 'meuPapel'>;
+export type BarracaInput = Omit<Barraca, 'id' | 'criadoEm' | 'atualizadoEm' | 'meuPapel' | 'localizacaoCliente'>;
 
 export const barracasApi = {
   listar: (busca?: string) =>

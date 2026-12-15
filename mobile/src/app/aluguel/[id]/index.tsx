@@ -1,9 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Aluguel, FormaPagamento, alugueisApi } from '../../../api/alugueis';
+import { barracasApi } from '../../../api/barracas';
 import { mensagemDe } from '../../../api/http';
 import { Aviso } from '../../../components/Aviso';
 import { Botao } from '../../../components/Botao';
@@ -44,6 +45,21 @@ export default function DetalheAluguel() {
   const [escolhendoForma, setEscolhendoForma] = useState(false);
   const [salvandoForma, setSalvandoForma] = useState(false);
   const [erroForma, setErroForma] = useState<string | null>(null);
+  // Se a barraca usa a localização do cliente; null enquanto não sabe (conta como não).
+  const [usaLocal, setUsaLocal] = useState<boolean | null>(null);
+  const barracaId = aluguel?.barracaId;
+
+  useEffect(() => {
+    if (!barracaId) return;
+    let vivo = true;
+    barracasApi
+      .obter(barracaId)
+      .then((b) => vivo && setUsaLocal(b.localizacaoCliente))
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [barracaId]);
 
   const carregar = useCallback(
     () =>
@@ -311,40 +327,42 @@ export default function DetalheAluguel() {
           ))}
         </View>
 
-        <Text style={styles.secao}>Onde está</Text>
-        {temLocal ? (
+        {usaLocal === true && (
           <>
-            {ativo ? (
-              <MapaAteCliente
-                cliente={{ latitude: aluguel.latitude!, longitude: aluguel.longitude! }}
-                precisao={aluguel.precisaoMetros}
-                estiloMapa={styles.mapa}
-              />
-            ) : (
-              <View style={styles.mapa}>
-                <MapaPonto
-                  ponto={{ latitude: aluguel.latitude!, longitude: aluguel.longitude! }}
-                  precisao={aluguel.precisaoMetros}
+            <Text style={styles.secao}>Onde está</Text>
+            {temLocal ? (
+              <>
+                {ativo ? (
+                  <MapaAteCliente
+                    cliente={{ latitude: aluguel.latitude!, longitude: aluguel.longitude! }}
+                    precisao={aluguel.precisaoMetros}
+                    estiloMapa={styles.mapa}
+                  />
+                ) : (
+                  <View style={styles.mapa}>
+                    <MapaPonto
+                      ponto={{ latitude: aluguel.latitude!, longitude: aluguel.longitude! }}
+                      precisao={aluguel.precisaoMetros}
+                    />
+                  </View>
+                )}
+                <Text style={styles.nota}>
+                  Enviada pelo cliente às {horario(aluguel.localizacaoEm!, agora)}
+                  {aluguel.precisaoMetros != null
+                    ? `, precisão de cerca de ${Math.round(aluguel.precisaoMetros)} m: o cliente está em algum ponto da área amarela`
+                    : ''}
+                  .
+                </Text>
+                {aluguel.precisaoMetros != null && aluguel.precisaoMetros > PRECISAO_ACEITAVEL_M && (
+                  <Text style={styles.alerta}>
+                    Localização pouco precisa: o cliente pode estar longe do pino. Peça para ele enviar de novo pelo QR.
+                  </Text>
+                )}
+                <Botao
+                  titulo="Abrir no app de mapas"
+                  variante="contorno"
+                  onPress={() => Linking.openURL(`geo:0,0?q=${aluguel.latitude},${aluguel.longitude}(Aluguel)`)}
                 />
-              </View>
-            )}
-            <Text style={styles.nota}>
-              Enviada pelo cliente às {horario(aluguel.localizacaoEm!, agora)}
-              {aluguel.precisaoMetros != null
-                ? `, precisão de cerca de ${Math.round(aluguel.precisaoMetros)} m: o cliente está em algum ponto da área amarela`
-                : ''}
-              .
-            </Text>
-            {aluguel.precisaoMetros != null && aluguel.precisaoMetros > PRECISAO_ACEITAVEL_M && (
-              <Text style={styles.alerta}>
-                Localização pouco precisa: o cliente pode estar longe do pino. Peça para ele enviar de novo pelo QR.
-              </Text>
-            )}
-            <Botao
-              titulo="Abrir no app de mapas"
-              variante="contorno"
-              onPress={() => Linking.openURL(`geo:0,0?q=${aluguel.latitude},${aluguel.longitude}(Aluguel)`)}
-            />
           </>
         ) : (
           <View style={styles.semLocal}>
@@ -355,6 +373,8 @@ export default function DetalheAluguel() {
                 : 'O cliente não enviou a localização.'}
             </Text>
           </View>
+        )}
+          </>
         )}
 
         {aluguel.clienteTelefone && (

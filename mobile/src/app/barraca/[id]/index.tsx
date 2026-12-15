@@ -110,6 +110,7 @@ export default function NaRua() {
           <FichaAluguel
             aluguel={item}
             agora={agora}
+            localizacao={barraca.localizacaoCliente}
             onPress={() => router.push({ pathname: '/aluguel/[id]', params: { id: item.id } })}
           />
         )}

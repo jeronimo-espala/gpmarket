@@ -7,15 +7,17 @@ import * as Haptics from 'expo-haptics';
 import QRCode from 'react-native-qrcode-svg';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Aluguel, alugueisApi } from '../../../api/alugueis';
+import { barracasApi } from '../../../api/barracas';
 import { mensagemDe } from '../../../api/http';
 import { Aviso } from '../../../components/Aviso';
 import { Botao } from '../../../components/Botao';
 import { Toldo } from '../../../components/Toldo';
 import { resumoItens } from '../../../features/aluguel/FichaAluguel';
+import { textosQr } from '../../../features/aluguel/textosQr';
 import { abrirWhatsApp } from '../../../lib/whatsapp';
 import { colors, fonts, size, space } from '../../../theme';
 
-// Enquanto o QR está na tela, confere se o cliente já mandou a localização.
+// Enquanto o QR está na tela, confere se o cliente já mandou a localização (só se a barraca usa).
 const CONFERIR_MS = 4000;
 
 /**
@@ -29,6 +31,8 @@ export default function QrAluguel() {
   const { width } = useWindowDimensions();
   const [aluguel, setAluguel] = useState<Aluguel | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  // Se a barraca usa a localização do cliente; null enquanto não sabe (conta como não).
+  const [usaLocal, setUsaLocal] = useState<boolean | null>(null);
 
   // Brilho máximo só nesta tela; ao sair, volta ao do sistema.
   useFocusEffect(
@@ -48,6 +52,24 @@ export default function QrAluguel() {
   );
 
   useEffect(() => {
+    let vivo = true;
+    alugueisApi
+      .obter(id)
+      .then((a) => {
+        if (!vivo) return;
+        setAluguel(a);
+        setErro(null);
+        return barracasApi.obter(a.barracaId).then((b) => vivo && setUsaLocal(b.localizacaoCliente));
+      })
+      .catch((e) => vivo && setErro(mensagemDe(e)));
+    return () => {
+      vivo = false;
+    };
+  }, [id]);
+
+  // Só com a localização ligada: confere de tempos em tempos se o cliente já mandou.
+  useEffect(() => {
+    if (usaLocal !== true) return;
     let vivo = true;
     let recebida = false;
     const buscar = () =>
@@ -69,15 +91,12 @@ export default function QrAluguel() {
       vivo = false;
       clearInterval(t);
     };
-  }, [id]);
+  }, [id, usaLocal]);
 
   const lado = Math.min(width - 96, 320);
   const recebida = aluguel?.latitude != null;
-
-  const mensagem = (link: string) =>
-    `Oi! Aqui está o seu aluguel na praia 🏖️\n${link}\n\n` +
-    `📍 Toque no link e envie sua localização, assim a gente te acha na areia.\n\n` +
-    `👋 E quando for embora da praia, é só pedir pra encerrar na mesma página!`;
+  const textos = textosQr(usaLocal === true);
+  const mensagem = textos.mensagem;
 
   const compartilhar = () => {
     if (!aluguel) return;
@@ -99,9 +118,7 @@ export default function QrAluguel() {
         <Text style={styles.titulo} accessibilityRole="header">
           Mostre para o cliente
         </Text>
-        <Text style={styles.texto}>
-          Ele aponta a câmera do celular, abre o aluguel e envia a localização para você achar o guarda-sol.
-        </Text>
+        <Text style={styles.texto}>{textos.explicacao}</Text>
 
         <View style={[styles.cartao, { width: lado + 40 }]}>
           {aluguel ? (
@@ -126,20 +143,22 @@ export default function QrAluguel() {
           </Text>
         )}
 
-        <View style={[styles.status, recebida && styles.statusOk]} accessibilityLiveRegion="polite">
-          {recebida ? (
-            <MaterialCommunityIcons name="map-marker-check" size={22} color={colors.papel} />
-          ) : (
-            <ActivityIndicator size="small" color={colors.tinta} />
-          )}
-          <Text style={[styles.statusTexto, recebida && { color: colors.papel }]}>
-            {recebida ? 'Localização recebida' : 'Esperando o cliente ler o código'}
-          </Text>
-        </View>
+        {usaLocal === true && (
+          <View style={[styles.status, recebida && styles.statusOk]} accessibilityLiveRegion="polite">
+            {recebida ? (
+              <MaterialCommunityIcons name="map-marker-check" size={22} color={colors.papel} />
+            ) : (
+              <ActivityIndicator size="small" color={colors.tinta} />
+            )}
+            <Text style={[styles.statusTexto, recebida && { color: colors.papel }]}>
+              {recebida ? 'Localização recebida' : 'Esperando o cliente ler o código'}
+            </Text>
+          </View>
+        )}
       </View>
 
       <View style={styles.rodape}>
-        <Botao titulo={recebida ? 'Pronto' : 'Fechar'} variante="escuro" onPress={() => router.back()} />
+        <Botao titulo={recebida || usaLocal !== true ? 'Pronto' : 'Fechar'} variante="escuro" onPress={() => router.back()} />
         {aluguel?.clienteTelefone ? (
           <Botao titulo="Enviar o link pelo WhatsApp" variante="contorno" onPress={whatsApp} />
         ) : (
