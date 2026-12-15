@@ -29,13 +29,14 @@ import { colors, fonts, size, space } from '../../../theme';
  * pelo WhatsApp (chave + copia e cola). O app não sabe se o pagamento caiu: o dono confere no banco.
  */
 export default function PixAluguel() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, receber, seguir } = useLocalSearchParams<{ id: string; receber?: '1'; seguir?: 'qr' }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [aluguel, setAluguel] = useState<Aluguel | null>(null);
   const [barraca, setBarraca] = useState<Barraca | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [confirmando, setConfirmando] = useState(false);
 
   // Brilho máximo para a câmera do cliente ler o QR no sol; ao sair, volta ao do sistema.
   useFocusEffect(
@@ -103,6 +104,26 @@ export default function PixAluguel() {
     else Share.share({ message: mensagem() }).catch(() => {});
   };
 
+  const modoReceber = receber === '1' && aluguel?.pagoEm === null;
+
+  const seguirAdiante = () => {
+    if (seguir === 'qr') router.replace({ pathname: '/aluguel/[id]/qr', params: { id } });
+    else router.back();
+  };
+
+  const confirmar = async () => {
+    setConfirmando(true);
+    setErro(null);
+    try {
+      await alugueisApi.receber(id, 'pix');
+      seguirAdiante();
+    } catch (e) {
+      setErro(mensagemDe(e));
+    } finally {
+      setConfirmando(false);
+    }
+  };
+
   const lado = Math.min(width - 96, 300);
 
   return (
@@ -167,7 +188,20 @@ export default function PixAluguel() {
             onPress={enviar}
           />
         )}
-        <Botao titulo="Pronto" variante="escuro" onPress={() => router.back()} />
+        {modoReceber ? (
+          <>
+            {erro && <Aviso texto={erro} />}
+            <Botao
+              titulo={`Recebi ${reais(valor)}`}
+              variante="escuro"
+              onPress={confirmar}
+              carregando={confirmando}
+            />
+            <Botao titulo="Ainda não caiu" variante="contorno" onPress={seguirAdiante} desabilitado={confirmando} />
+          </>
+        ) : (
+          <Botao titulo="Pronto" variante="escuro" onPress={() => router.back()} />
+        )}
       </View>
     </View>
   );
