@@ -8,6 +8,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Barraca> Barracas => Set<Barraca>();
     public DbSet<BarracaItem> BarracaItens => Set<BarracaItem>();
     public DbSet<BarracaPreco> BarracaPrecos => Set<BarracaPreco>();
+    public DbSet<BarracaItemReposicao> BarracaItemReposicoes => Set<BarracaItemReposicao>();
     public DbSet<Aluguel> Alugueis => Set<Aluguel>();
     public DbSet<AluguelItem> AluguelItens => Set<AluguelItem>();
     public DbSet<BarracaDispositivo> BarracaDispositivos => Set<BarracaDispositivo>();
@@ -85,6 +86,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .WithMany(i => i.Precos)
                 .HasForeignKey(p => p.BarracaItemId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<BarracaItemReposicao>(e =>
+        {
+            e.ToTable("barraca_item_reposicoes");
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).HasColumnName("id");
+            e.Property(r => r.BarracaItemId).HasColumnName("barraca_item_id");
+            e.Property(r => r.Quantidade).HasColumnName("quantidade");
+            e.Property(r => r.CriadoPorId).HasColumnName("criado_por_id");
+            e.Property(r => r.CriadoEm).HasColumnName("criado_em");
+            e.HasIndex(r => new { r.BarracaItemId, r.CriadoEm });
+            e.HasOne(r => r.BarracaItem)
+                .WithMany()
+                .HasForeignKey(r => r.BarracaItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Usuario>()
+                .WithMany()
+                .HasForeignKey(r => r.CriadoPorId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Aluguel>(e =>
