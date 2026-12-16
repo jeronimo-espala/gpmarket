@@ -4,7 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Aluguel, alugueisApi } from '../../../api/alugueis';
 import { mensagemDe } from '../../../api/http';
 import { Aviso } from '../../../components/Aviso';
-import { resumoItens } from '../../../features/aluguel/FichaAluguel';
+import { nomeDoAluguel, resumoItens } from '../../../features/aluguel/FichaAluguel';
 import { useBarraca } from '../../../features/barraca/BarracaContext';
 import { reais } from '../../../lib/formato';
 import { aReceber, nomeForma } from '../../../lib/pagamento';
@@ -107,7 +107,7 @@ export default function Historico() {
               index === section.data.length - 1 && styles.ultima,
             ]}
             accessibilityRole="button"
-            accessibilityLabel={`${item.clienteNome ?? 'Cliente sem nome'}, ${hm(item.iniciadoEm)} às ${hm(item.finalizadoEm!)}, ${cancelado ? 'cancelado' : reais(item.valorTotal ?? 0)}${falta ? ', a receber' : forma ? `, ${forma}` : ''}`}
+            accessibilityLabel={`${nomeDoAluguel(item)}, ${hm(item.iniciadoEm)} às ${hm(item.finalizadoEm!)}, ${cancelado ? 'cancelado' : reais(item.valorTotal ?? 0)}${falta ? ', a receber' : forma ? `, ${forma}` : ''}`}
           >
             <View style={{ flex: 1 }}>
               <Text style={styles.horas}>

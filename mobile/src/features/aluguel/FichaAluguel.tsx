@@ -13,6 +13,9 @@ type Props = { aluguel: Aluguel; agora: number; localizacao: boolean; onPress: (
 /** "2 Guarda-sol, 4 Cadeira de praia". */
 export const resumoItens = (a: Pick<Aluguel, 'itens'>) => a.itens.map((i) => `${i.quantidade} ${i.nome}`).join(', ');
 
+/** Como chamar o aluguel nas listas: o nome do cliente, se o dono anotou; senão, o que ele levou. */
+export const nomeDoAluguel = (a: Pick<Aluguel, 'clienteNome' | 'itens'>) => a.clienteNome ?? resumoItens(a);
+
 /**
  * Ficha de um aluguel ativo: o canhoto que o dono olharia para saber quanto cobrar.
  * Toldo listrado no topo, tempo e valor correndo em números grandes.
@@ -25,7 +28,7 @@ export function FichaAluguel({ aluguel, agora, localizacao, onPress }: Props) {
   const valor = valorAte(aluguel.itens, aluguel.iniciadoEm, fim);
   const estourou = !pedido && passouDoBloco(aluguel.itens, aluguel.iniciadoEm, agora).length > 0;
   const temLocal = aluguel.latitude != null;
-  const nome = aluguel.clienteNome ?? 'Cliente sem nome';
+  const nome = nomeDoAluguel(aluguel);
   const falta = aReceber(aluguel);
   const noFim = falta && aluguel.pagarNoFim && aluguel.status === 'ativo';
   const selo = noFim ? 'Paga no fim' : 'A receber';
@@ -49,7 +52,7 @@ export function FichaAluguel({ aluguel, agora, localizacao, onPress }: Props) {
       )}
       <View style={styles.corpo}>
         <View style={styles.topo}>
-          <Text style={styles.nome} numberOfLines={1}>
+          <Text style={styles.nome} numberOfLines={aluguel.clienteNome ? 1 : 2}>
             {nome}
           </Text>
           <Text style={styles.desde}>desde {horario(aluguel.iniciadoEm, agora)}</Text>
@@ -77,9 +80,12 @@ export function FichaAluguel({ aluguel, agora, localizacao, onPress }: Props) {
       </View>
 
       <View style={styles.pe}>
-        <Text style={styles.itens} numberOfLines={2}>
-          {resumoItens(aluguel)}
-        </Text>
+        {/* Sem nome, os itens já são o título. */}
+        {aluguel.clienteNome && (
+          <Text style={styles.itens} numberOfLines={2}>
+            {resumoItens(aluguel)}
+          </Text>
+        )}
         <View style={styles.local}>
           {localizacao && (
             <>

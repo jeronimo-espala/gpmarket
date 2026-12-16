@@ -29,6 +29,8 @@ export default function NovoAluguel() {
   const [escolhas, setEscolhas] = useState<Record<string, Escolha>>({});
   const [cliente, setCliente] = useState('');
   const [telefone, setTelefone] = useState('');
+  // Na correria da praia ninguém digita: nome e telefone ficam escondidos atrás de um link.
+  const [anotar, setAnotar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [tentou, setTentou] = useState(false);
@@ -196,7 +198,18 @@ export default function NovoAluguel() {
           </View>
         )}
 
-        {!!itens?.length && (
+        {!!itens?.length && !anotar && (
+          <Pressable
+            onPress={() => setAnotar(true)}
+            accessibilityRole="button"
+            hitSlop={8}
+            style={({ pressed }) => [styles.anotar, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={styles.anotarTexto}>+ Anotar nome ou telefone do cliente</Text>
+          </Pressable>
+        )}
+
+        {!!itens?.length && anotar && (
           <View style={styles.cliente}>
             <Text style={styles.secao}>Cliente</Text>
             <Text style={styles.secaoAjuda}>Opcional. O nome aparece na ficha para você saber de quem é.</Text>
@@ -357,6 +370,8 @@ const styles = StyleSheet.create({
   combinar: { minHeight: toque.minimo, justifyContent: 'center' },
   combinarTexto: { fontFamily: fonts.texto, fontSize: size.corpo, color: colors.tinta },
   combinarLink: { fontFamily: fonts.textoForte, textDecorationLine: 'underline' },
+  anotar: { alignSelf: 'center', paddingVertical: space.md, minHeight: toque.minimo, justifyContent: 'center' },
+  anotarTexto: { fontFamily: fonts.textoForte, fontSize: size.corpo, color: colors.tinta, textDecorationLine: 'underline' },
   cliente: { marginTop: space.md },
   secao: { fontFamily: fonts.titulo, fontSize: size.destaque + 2, color: colors.tinta },
   secaoAjuda: { fontFamily: fonts.texto, fontSize: size.pequeno + 1, color: colors.tintaSuave, marginBottom: 12 },

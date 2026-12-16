@@ -5,7 +5,7 @@ import { Aluguel, alugueisApi } from '../../api/alugueis';
 import { mensagemDe } from '../../api/http';
 import { Aviso } from '../../components/Aviso';
 import { Tela } from '../../components/Tela';
-import { resumoItens } from '../../features/aluguel/FichaAluguel';
+import { nomeDoAluguel, resumoItens } from '../../features/aluguel/FichaAluguel';
 import { reais } from '../../lib/formato';
 import { nomeForma } from '../../lib/pagamento';
 import { usePuxarParaAtualizar } from '../../lib/usePuxarParaAtualizar';
@@ -52,7 +52,7 @@ export default function AReceber() {
           ) : undefined
         }
         renderItem={({ item, index }) => {
-          const nome = item.clienteNome ?? 'Cliente sem nome';
+          const nome = nomeDoAluguel(item);
           const forma = item.formaPagamento ? nomeForma(item.formaPagamento) : null;
           return (
             <Pressable
@@ -65,7 +65,8 @@ export default function AReceber() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.nome} numberOfLines={1}>{nome}</Text>
                 <Text style={styles.detalhe} numberOfLines={1}>
-                  Encerrado às {hm(item.finalizadoEm!)} · {resumoItens(item)}
+                  Encerrado às {hm(item.finalizadoEm!)}
+                  {item.clienteNome ? ` · ${resumoItens(item)}` : ''}
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>

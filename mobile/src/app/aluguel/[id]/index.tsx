@@ -11,6 +11,7 @@ import { Botao } from '../../../components/Botao';
 import { Escolha } from '../../../components/Escolha';
 import { Folha } from '../../../components/Folha';
 import { IconeAcao, Tela } from '../../../components/Tela';
+import { nomeDoAluguel } from '../../../features/aluguel/FichaAluguel';
 import { FinalizarFolha } from '../../../features/aluguel/FinalizarFolha';
 import { MapaAteCliente } from '../../../features/aluguel/MapaAteCliente';
 import { MapaPonto } from '../../../features/barraca/MapaPonto';
@@ -198,7 +199,7 @@ export default function DetalheAluguel() {
 
   return (
     <Tela
-      titulo={aluguel.clienteNome ?? 'Cliente sem nome'}
+      titulo={nomeDoAluguel(aluguel)}
       subtitulo={subtitulo}
       onVoltar={() => router.back()}
       acao={
