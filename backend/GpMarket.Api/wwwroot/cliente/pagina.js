@@ -1,5 +1,5 @@
 'use strict';
-// Página do cliente: resumo do aluguel, envio da localização e pedido de encerramento.
+// Página do cliente: resumo do aluguel, pagamento, envio da localização e pedido de encerramento.
 // Sem innerHTML (a CSP exige Trusted Types): tudo é montado com createElement/textContent.
 
 const $ = (id) => document.getElementById(id);
@@ -140,6 +140,56 @@ function desenhar(a) {
     mostrarEnviado(a.localizacaoEnviada);
   }
   mostrarPedido(a.encerramentoSolicitadoEm);
+  desenharPagamento(a);
+}
+
+// ---------- Pagamento ----------
+
+const FORMA_TEXTO = { pix: 'no Pix', dinheiro: 'em dinheiro', cartao: 'no cartão' };
+
+/** Texto pronto para o cliente mandar no WhatsApp da barraca, junto do comprovante. */
+function mensagemComprovante(a) {
+  const resumo = a.itens.map((i) => `${i.quantidade}x ${i.nome.toLowerCase()}`).join(', ');
+  return `Olá! Paguei o Pix de ${reais(a.pagamento.valor)} do aluguel (${resumo}) na ${a.barracaNome}. Segue o comprovante.`;
+}
+
+function desenharPagamento(a) {
+  const p = a.pagamento;
+  $('pagamento').hidden = !p;
+  if (!p) return;
+  $('pag-pix').hidden = p.situacao !== 'pagar_pix';
+  $('pag-barraca').hidden = p.situacao !== 'pagar_na_barraca';
+  $('pag-pago').hidden = p.situacao !== 'pago';
+
+  if (p.situacao === 'pagar_pix') {
+    $('pix-valor').textContent = reais(p.valor);
+    $('pix-copiar-area').hidden = !p.pixCopiaECola;
+    $('pix-codigo').value = p.pixCopiaECola || '';
+    const zap = p.whatsAppBarraca;
+    $('pix-whatsapp').hidden = !zap;
+    $('pix-sem-whatsapp').hidden = !!zap;
+    if (zap) $('pix-whatsapp').href = `https://wa.me/${zap}?text=${encodeURIComponent(mensagemComprovante(a))}`;
+  } else if (p.situacao === 'pagar_na_barraca') {
+    $('pag-barraca-texto').textContent = `Pague ${reais(p.valor)} na barraca.`;
+  } else {
+    $('pag-pago-texto').textContent = `Pago ${reais(p.valor)} ✓`;
+    $('pag-pago-forma').textContent = FORMA_TEXTO[p.forma] ? `Pagamento ${FORMA_TEXTO[p.forma]}. Obrigado!` : 'Obrigado!';
+  }
+}
+
+async function copiarPix() {
+  const botao = $('pix-copiar');
+  const codigo = $('pix-codigo');
+  try {
+    await navigator.clipboard.writeText(codigo.value);
+    botao.textContent = 'Copiado ✓';
+    setTimeout(() => { botao.textContent = 'Copiar Pix'; }, 3000);
+  } catch {
+    // Sem área de transferência (navegador antigo ou página sem https): mostra o código para copiar à mão.
+    codigo.hidden = false;
+    codigo.focus();
+    codigo.select();
+  }
 }
 
 async function carregar(silencioso) {
@@ -303,6 +353,7 @@ $('voltar').addEventListener('click', () => {
 });
 $('confirmar').addEventListener('click', pedirEncerramento);
 $('continuar').addEventListener('click', continuarAluguel);
+$('pix-copiar').addEventListener('click', copiarPix);
 
 carregar(false);
 setInterval(() => { if (ativo && document.visibilityState === 'visible') carregar(true); }, RECARREGAR_MS);

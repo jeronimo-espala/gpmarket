@@ -41,6 +41,26 @@
       <h2>Seu aluguel</h2>
       <ul class="itens" id="itens"></ul>
 
+      <!-- Cobrança: só informa. Quem marca como pago é a barraca ("Recebi" no app). -->
+      <div id="pagamento" class="pagamento" hidden>
+        <div id="pag-pix" hidden>
+          <p class="pag-rotulo">Pix para pagar</p>
+          <p class="pag-valor" id="pix-valor"></p>
+          <div id="pix-copiar-area">
+            <button id="pix-copiar" type="button">Copiar Pix</button>
+            <p class="pag-dica">Cole no app do seu banco, na opção Pix copia e cola.</p>
+            <textarea id="pix-codigo" class="pix-codigo" readonly rows="4" aria-label="Código Pix copia e cola" hidden></textarea>
+          </div>
+          <a id="pix-whatsapp" class="botao secundario" target="_blank" rel="noopener" hidden>Enviar comprovante no WhatsApp</a>
+          <p id="pix-sem-whatsapp" class="pag-dica" hidden>Mostre o comprovante na barraca.</p>
+        </div>
+        <div id="pag-barraca" class="aviso info" hidden><p id="pag-barraca-texto"></p></div>
+        <div id="pag-pago" class="ok" role="status" hidden>
+          <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.6-4-4 1.4-1.4 2.6 2.6 5.4-5.4 1.4 1.4-6.8 6.8Z"/></svg>
+          <div><strong id="pag-pago-texto"></strong><p id="pag-pago-forma"></p></div>
+        </div>
+      </div>
+
       <div id="pedir">
         <p class="pedido">Envie sua localização para a barraca achar você na areia quando for buscar ou trazer algo.</p>
         <div id="erro" class="aviso" role="alert" hidden></div>
