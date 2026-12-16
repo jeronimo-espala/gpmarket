@@ -35,6 +35,9 @@ public record FinalizarAluguelRequest(
 /// <param name="FormaPagamento">pix, dinheiro ou cartao.</param>
 public record FormaPagamentoRequest([Required] string? FormaPagamento);
 
+/// <summary>Celular do cliente, digitado na tela do Pix para mandar pelo WhatsApp. Vazio apaga.</summary>
+public record ClienteTelefoneRequest([MaxLength(20)] string? ClienteTelefone);
+
 public record AluguelResponse(
     Guid Id,
     Guid BarracaId,

@@ -233,6 +233,18 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
     public Task<Resultado<AluguelResponse>> TrocarFormaPagamentoAsync(Guid id, FormaPagamentoRequest request) =>
         GravarPagamentoAsync(id, request, confirmaRecebimento: false);
 
+    public async Task<Resultado<AluguelResponse>> TrocarTelefoneClienteAsync(Guid id, ClienteTelefoneRequest request)
+    {
+        var aluguel = await repository.ObterPorIdAsync(id);
+        if (aluguel is null)
+            return Resultado<AluguelResponse>.Erro(TipoFalha.NaoEncontrado, "Aluguel não encontrado.");
+
+        aluguel.ClienteTelefone = Limpar(request.ClienteTelefone);
+        aluguel.AtualizadoEm = DateTime.UtcNow;
+        await repository.AtualizarAsync(aluguel);
+        return Resultado<AluguelResponse>.Ok(ToResponse(aluguel));
+    }
+
     private async Task<Resultado<AluguelResponse>> GravarPagamentoAsync(
         Guid id, FormaPagamentoRequest request, bool confirmaRecebimento)
     {

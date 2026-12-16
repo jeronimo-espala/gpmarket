@@ -62,6 +62,12 @@ public class AlugueisController(IAluguelService service) : ControllerBase
     public async Task<ActionResult<AluguelResponse>> TrocarFormaPagamento(Guid id, FormaPagamentoRequest request)
         => this.Responder(await service.TrocarFormaPagamentoAsync(id, request));
 
+    // Celular do cliente, digitado na tela do Pix na hora de mandar pelo WhatsApp.
+    [AcessoBarraca(OrigemBarraca.Aluguel, "id")]
+    [HttpPut("api/alugueis/{id:guid}/cliente-telefone")]
+    public async Task<ActionResult<AluguelResponse>> TrocarTelefoneCliente(Guid id, ClienteTelefoneRequest request)
+        => this.Responder(await service.TrocarTelefoneClienteAsync(id, request));
+
     // O cliente pediu para encerrar pela página do QR, mas avisou o dono que vai ficar mais.
     [AcessoBarraca(OrigemBarraca.Aluguel, "id")]
     [HttpDelete("api/alugueis/{id:guid}/pedido-encerramento")]

@@ -14,6 +14,7 @@ public interface IAluguelService
     Task<Resultado<AluguelResponse>> CancelarAsync(Guid id, Guid usuarioId);
     Task<Resultado<AluguelResponse>> ReceberAsync(Guid id, FormaPagamentoRequest request);
     Task<Resultado<AluguelResponse>> TrocarFormaPagamentoAsync(Guid id, FormaPagamentoRequest request);
+    Task<Resultado<AluguelResponse>> TrocarTelefoneClienteAsync(Guid id, ClienteTelefoneRequest request);
     Task<Resultado<AluguelResponse>> DesfazerPedidoEncerramentoAsync(Guid id);
 
     // Cliente (link do QR code)
