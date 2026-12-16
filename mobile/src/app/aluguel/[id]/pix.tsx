@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
@@ -18,18 +18,21 @@ import { Barraca, barracasApi } from '../../../api/barracas';
 import { mensagemDe } from '../../../api/http';
 import { Aviso } from '../../../components/Aviso';
 import { Botao } from '../../../components/Botao';
+import { Campo } from '../../../components/Campo';
 import { Toldo } from '../../../components/Toldo';
 import { reais } from '../../../lib/formato';
+import { nomeDoAluguel } from '../../../lib/nomeAluguel';
 import { chaveParaMostrar, pixCopiaECola } from '../../../lib/pix';
 import { abrirWhatsApp } from '../../../lib/whatsapp';
 import { colors, fonts, size, space } from '../../../theme';
 
 /**
  * Receber pelo Pix: QR com o valor para o cliente ler no app do banco, ou o Pix enviado
- * pelo WhatsApp (chave + copia e cola). O app não sabe se o pagamento caiu: o dono confere no banco.
+ * pelo WhatsApp (chave + copia e cola) para o celular que o dono digita aqui mesmo.
+ * O app não sabe se o pagamento caiu: o dono confere no banco.
  */
 export default function PixAluguel() {
-  const { id, receber, seguir } = useLocalSearchParams<{ id: string; receber?: '1'; seguir?: 'qr' }>();
+  const { id, receber } = useLocalSearchParams<{ id: string; receber?: '1' }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -37,6 +40,9 @@ export default function PixAluguel() {
   const [barraca, setBarraca] = useState<Barraca | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [confirmando, setConfirmando] = useState(false);
+  // Enviar pelo WhatsApp: o QR dá lugar ao campo do celular do cliente.
+  const [digitando, setDigitando] = useState(false);
+  const [celular, setCelular] = useState('');
 
   // Brilho máximo para a câmera do cliente ler o QR no sol; ao sair, volta ao do sistema.
   useFocusEffect(
@@ -98,18 +104,29 @@ export default function PixAluguel() {
       codigo!,
     ].join('\n');
 
-  const enviar = () => {
-    if (!codigo) return;
-    if (aluguel?.clienteTelefone) abrirWhatsApp(aluguel.clienteTelefone, mensagem()).catch(() => {});
-    else Share.share({ message: mensagem() }).catch(() => {});
+  const comecarEnvio = () => {
+    setCelular(aluguel?.clienteTelefone ?? '');
+    setDigitando(true);
+  };
+
+  const celularValido = celular.replace(/\D/g, '').length >= 8;
+
+  const abrirConversa = () => {
+    if (!codigo || !celularValido) return;
+    const numero = celular.trim();
+    abrirWhatsApp(numero, mensagem()).catch(() => {});
+    setDigitando(false);
+    // Guarda o número no aluguel (ligar ou mandar de novo depois). Se falhar, o WhatsApp já abriu.
+    if (numero !== aluguel?.clienteTelefone)
+      alugueisApi
+        .trocarTelefone(id, numero)
+        .then(setAluguel)
+        .catch(() => {});
   };
 
   const modoReceber = receber === '1' && aluguel?.pagoEm === null;
 
-  const seguirAdiante = () => {
-    if (seguir === 'qr') router.replace({ pathname: '/aluguel/[id]/qr', params: { id } });
-    else router.back();
-  };
+  const seguirAdiante = () => router.back();
 
   const confirmar = async () => {
     setConfirmando(true);
@@ -127,7 +144,10 @@ export default function PixAluguel() {
   const lado = Math.min(width - 96, 300);
 
   return (
-    <View style={[styles.tela, { paddingBottom: insets.bottom + space.md }]}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={[styles.tela, { paddingBottom: insets.bottom + space.md }]}
+    >
       <View style={{ paddingTop: insets.top, backgroundColor: colors.tinta }}>
         <Toldo faixa={34} altura={14} cores={[colors.tinta, colors.papel]} />
       </View>
@@ -162,8 +182,27 @@ export default function PixAluguel() {
             <Text style={styles.titulo}>{reais(valor)}</Text>
             <Text style={styles.texto}>Este aluguel ficou sem valor a cobrar.</Text>
           </>
+        ) : digitando ? (
+          <>
+            <Text style={styles.cliente}>{nomeDoAluguel(aluguel)}</Text>
+            <Text style={styles.titulo}>{reais(valor)}</Text>
+            <Text style={styles.texto}>O WhatsApp abre com a chave e o Pix copia e cola para o cliente pagar.</Text>
+            <View style={styles.campo}>
+              <Campo
+                rotulo="Celular do cliente"
+                placeholder="(21) 99999-0000"
+                value={celular}
+                onChangeText={setCelular}
+                keyboardType="phone-pad"
+                maxLength={20}
+                autoFocus
+                grande
+              />
+            </View>
+          </>
         ) : (
           <>
+            <Text style={styles.cliente}>{nomeDoAluguel(aluguel)}</Text>
             <Text style={styles.rotulo}>Pix de</Text>
             <Text style={styles.titulo} accessibilityRole="header">
               {reais(valor)}
@@ -181,14 +220,15 @@ export default function PixAluguel() {
       </ScrollView>
 
       <View style={styles.rodape}>
-        {codigo && (
-          <Botao
-            titulo={aluguel?.clienteTelefone ? 'Enviar Pix pelo WhatsApp' : 'Enviar Pix por mensagem'}
-            variante="contorno"
-            onPress={enviar}
-          />
+        {digitando ? (
+          <>
+            <Botao titulo="Abrir WhatsApp" variante="escuro" onPress={abrirConversa} desabilitado={!celularValido} />
+            <Botao titulo="Voltar ao QR" variante="contorno" onPress={() => setDigitando(false)} />
+          </>
+        ) : (
+          codigo && <Botao titulo="Enviar pelo WhatsApp" variante="contorno" onPress={comecarEnvio} />
         )}
-        {modoReceber ? (
+        {digitando ? null : modoReceber ? (
           <>
             {erro && <Aviso texto={erro} />}
             <Botao
@@ -203,7 +243,7 @@ export default function PixAluguel() {
           <Botao titulo="Pronto" variante="escuro" onPress={seguirAdiante} />
         )}
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -216,6 +256,13 @@ const styles = StyleSheet.create({
     padding: space.lg,
     gap: space.sm,
   },
+  cliente: {
+    fontFamily: fonts.numero,
+    fontSize: 30,
+    color: colors.tinta,
+    textAlign: 'center',
+  },
+  campo: { alignSelf: 'stretch' },
   rotulo: {
     fontFamily: fonts.textoForte,
     fontSize: size.corpo,
