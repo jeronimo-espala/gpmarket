@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -12,6 +12,7 @@ import { Escolha as EscolhaBotoes } from '../../components/Escolha';
 import { Tela } from '../../components/Tela';
 import { lerValor, nomeModalidade, reais, valorParaCampo } from '../../lib/formato';
 import { FORMAS, valorPrimeiroBloco } from '../../lib/pagamento';
+import { lerUltimaForma, salvarUltimaForma } from '../../lib/formaLembrada';
 import { textoLivres } from '../../lib/estoque';
 import { colors, fonts, raio, size, space, toque } from '../../theme';
 
@@ -32,7 +33,16 @@ export default function NovoAluguel() {
   const [salvando, setSalvando] = useState(false);
   const [tentou, setTentou] = useState(false);
   const [quando, setQuando] = useState<'agora' | 'fim'>('agora');
-  const [forma, setForma] = useState<FormaPagamento>('pix');
+  const [forma, setFormaEstado] = useState<FormaPagamento>('pix');
+  // Se o dono já tocou numa forma, a lembrada (que chega depois) não passa por cima.
+  const escolheuForma = useRef(false);
+  const setForma = (f: FormaPagamento) => {
+    escolheuForma.current = true;
+    setFormaEstado(f);
+  };
+  useEffect(() => {
+    lerUltimaForma().then((f) => f && !escolheuForma.current && setFormaEstado(f));
+  }, []);
   // null: o campo acompanha o total; vira texto quando o dono edita
   const [valorAgora, setValorAgora] = useState<string | null>(null);
 
@@ -89,8 +99,10 @@ export default function NovoAluguel() {
         recebido: agora && forma !== 'pix',
       });
       Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm).catch(() => {});
+      if (agora) salvarUltimaForma(forma);
       if (agora && forma === 'pix') {
-        router.replace({ pathname: '/aluguel/[id]/pix', params: { id: novo.id, receber: '1', seguir: 'qr' } });
+        // QR único: o cliente paga pela página dele; o "Recebi" fica na tela do QR.
+        router.replace({ pathname: '/aluguel/[id]/qr', params: { id: novo.id, receber: '1' } });
       } else {
         router.replace({ pathname: '/aluguel/[id]/qr', params: { id: novo.id } });
       }
