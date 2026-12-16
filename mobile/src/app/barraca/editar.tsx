@@ -166,6 +166,7 @@ export default function EditarBarraca() {
         <Campo
           rotulo="Telefone (opcional)"
           placeholder="(21) 99999-0000"
+          ajuda="É para onde os clientes mandam o comprovante do Pix."
           value={form.telefone}
           onChangeText={set('telefone')}
           keyboardType="phone-pad"

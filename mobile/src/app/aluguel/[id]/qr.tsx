@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Brightness from 'expo-brightness';
@@ -15,6 +24,7 @@ import { Toldo } from '../../../components/Toldo';
 import { resumoItens } from '../../../features/aluguel/FichaAluguel';
 import { textosQr } from '../../../features/aluguel/textosQr';
 import { abrirWhatsApp } from '../../../lib/whatsapp';
+import { reais } from '../../../lib/formato';
 import { colors, fonts, size, space } from '../../../theme';
 
 // Enquanto o QR está na tela, confere se o cliente já mandou a localização (só se a barraca usa).
@@ -25,7 +35,8 @@ const CONFERIR_MS = 4000;
  * no sol forte, a câmera do cliente precisa de contraste para ler o código.
  */
 export default function QrAluguel() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // receber=1: aluguel pago no Pix na hora; o cliente paga pela página e o dono confirma aqui.
+  const { id, receber } = useLocalSearchParams<{ id: string; receber?: '1' }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -33,6 +44,8 @@ export default function QrAluguel() {
   const [erro, setErro] = useState<string | null>(null);
   // Se a barraca usa a localização do cliente; null enquanto não sabe (conta como não).
   const [usaLocal, setUsaLocal] = useState<boolean | null>(null);
+  const [confirmando, setConfirmando] = useState(false);
+  const [erroRecebi, setErroRecebi] = useState<string | null>(null);
 
   // Brilho máximo só nesta tela; ao sair, volta ao do sistema.
   useFocusEffect(
@@ -51,21 +64,24 @@ export default function QrAluguel() {
     }, []),
   );
 
-  useEffect(() => {
-    let vivo = true;
-    alugueisApi
-      .obter(id)
-      .then((a) => {
-        if (!vivo) return;
-        setAluguel(a);
-        setErro(null);
-        return barracasApi.obter(a.barracaId).then((b) => vivo && setUsaLocal(b.localizacaoCliente));
-      })
-      .catch((e) => vivo && setErro(mensagemDe(e)));
-    return () => {
-      vivo = false;
-    };
-  }, [id]);
+  // No foco, e não só ao abrir: ao voltar da tela do Pix, o aluguel pode já estar pago.
+  useFocusEffect(
+    useCallback(() => {
+      let vivo = true;
+      alugueisApi
+        .obter(id)
+        .then((a) => {
+          if (!vivo) return;
+          setAluguel(a);
+          setErro(null);
+          return barracasApi.obter(a.barracaId).then((b) => vivo && setUsaLocal(b.localizacaoCliente));
+        })
+        .catch((e) => vivo && setErro(mensagemDe(e)));
+      return () => {
+        vivo = false;
+      };
+    }, [id]),
+  );
 
   // Só com a localização ligada: confere de tempos em tempos se o cliente já mandou.
   useEffect(() => {
@@ -98,6 +114,25 @@ export default function QrAluguel() {
   const textos = textosQr(usaLocal === true);
   const mensagem = textos.mensagem;
 
+  const modoReceber = receber === '1' && !!aluguel && aluguel.pagoEm === null;
+  // Sem localização e já pago, o QR só serve para o cliente pedir o encerramento: dá para pular.
+  const podePular = usaLocal === false && !!aluguel && aluguel.pagoEm !== null;
+
+  const confirmarRecebi = async () => {
+    setConfirmando(true);
+    setErroRecebi(null);
+    try {
+      setAluguel(await alugueisApi.receber(id, 'pix'));
+      Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm).catch(() => {});
+    } catch (e) {
+      setErroRecebi(mensagemDe(e));
+    } finally {
+      setConfirmando(false);
+    }
+  };
+
+  const mostrarPix = () => router.push({ pathname: '/aluguel/[id]/pix', params: { id, receber: '1' } });
+
   const compartilhar = () => {
     if (!aluguel) return;
     Share.share({ message: mensagem(aluguel.linkCliente) }).catch(() => {});
@@ -113,12 +148,24 @@ export default function QrAluguel() {
       <View style={{ paddingTop: insets.top, backgroundColor: colors.tinta }}>
         <Toldo faixa={34} altura={14} cores={[colors.tinta, colors.papel]} />
       </View>
+      {podePular && (
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          hitSlop={12}
+          style={[styles.pular, { top: insets.top + 26 }]}
+        >
+          <Text style={styles.pularTexto}>Pular</Text>
+        </Pressable>
+      )}
 
       <View style={styles.meio}>
         <Text style={styles.titulo} accessibilityRole="header">
           Mostre para o cliente
         </Text>
-        <Text style={styles.texto}>{textos.explicacao}</Text>
+        <Text style={styles.texto}>
+          {modoReceber ? `${textos.explicacao} Na página ele copia o Pix e te manda o comprovante.` : textos.explicacao}
+        </Text>
 
         <View style={[styles.cartao, { width: lado + 40 }]}>
           {aluguel ? (
@@ -158,8 +205,24 @@ export default function QrAluguel() {
       </View>
 
       <View style={styles.rodape}>
-        <Botao titulo={recebida || usaLocal !== true ? 'Pronto' : 'Fechar'} variante="escuro" onPress={() => router.back()} />
-        {aluguel?.clienteTelefone ? (
+        {erroRecebi && <Aviso texto={erroRecebi} />}
+        {modoReceber && (
+          <>
+            <Botao
+              titulo={`Recebi ${reais(aluguel!.valorTotal ?? 0)}`}
+              variante="escuro"
+              onPress={confirmarRecebi}
+              carregando={confirmando}
+            />
+            <Botao titulo="Mostrar QR do Pix" variante="contorno" onPress={mostrarPix} desabilitado={confirmando} />
+          </>
+        )}
+        <Botao
+          titulo={recebida || usaLocal !== true ? 'Pronto' : 'Fechar'}
+          variante={modoReceber ? 'contorno' : 'escuro'}
+          onPress={() => router.back()}
+        />
+        {modoReceber ? null : aluguel?.clienteTelefone ? (
           <Botao titulo="Enviar o link pelo WhatsApp" variante="contorno" onPress={whatsApp} />
         ) : (
           <Botao titulo="Enviar o link por mensagem" variante="contorno" onPress={compartilhar} desabilitado={!aluguel} />
@@ -171,8 +234,18 @@ export default function QrAluguel() {
 
 const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: colors.lona },
-  meio: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
-  titulo: { fontFamily: fonts.numero, fontSize: 38, color: colors.tinta, textAlign: 'center' },
+  meio: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.lg,
+  },
+  titulo: {
+    fontFamily: fonts.numero,
+    fontSize: 38,
+    color: colors.tinta,
+    textAlign: 'center',
+  },
   texto: {
     fontFamily: fonts.textoMedio,
     fontSize: size.corpo,
@@ -210,6 +283,24 @@ const styles = StyleSheet.create({
     borderColor: colors.tinta,
   },
   statusOk: { backgroundColor: colors.pago, borderColor: colors.pago },
-  statusTexto: { fontFamily: fonts.textoForte, fontSize: size.pequeno + 1, color: colors.tinta },
+  statusTexto: {
+    fontFamily: fonts.textoForte,
+    fontSize: size.pequeno + 1,
+    color: colors.tinta,
+  },
   rodape: { paddingHorizontal: space.md, gap: space.sm },
+  pular: {
+    position: 'absolute',
+    right: space.md,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: colors.tinta,
+  },
+  pularTexto: {
+    fontFamily: fonts.textoForte,
+    fontSize: size.corpo,
+    color: colors.tinta,
+  },
 });
