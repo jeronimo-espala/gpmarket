@@ -66,7 +66,7 @@ export default function AReceber() {
                 <Text style={styles.nome} numberOfLines={1}>{nome}</Text>
                 <Text style={styles.detalhe} numberOfLines={1}>
                   Encerrado às {hm(item.finalizadoEm!)}
-                  {item.clienteNome ? ` · ${resumoItens(item)}` : ''}
+                  {item.numeroDoDia != null || item.clienteNome ? ` · ${resumoItens(item)}` : ''}
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>

@@ -31,6 +31,8 @@ export type Aluguel = {
   localizacaoEm: string | null;
   iniciadoEm: string;
   finalizadoEm: string | null;
+  /** "Cliente #07": recomeça todo dia, por barraca. null nos aluguéis antigos. */
+  numeroDoDia: number | null;
   /** O cliente pediu pela página do QR para encerrar: o tempo cobrado para aqui. */
   encerramentoSolicitadoEm: string | null;
   /** Valor cobrado (finalizado). */
@@ -97,6 +99,12 @@ export const alugueisApi = {
     request<Aluguel>(`/api/alugueis/${id}/forma-pagamento`, {
       method: 'PUT',
       body: JSON.stringify({ formaPagamento: forma }),
+    }),
+  /** Celular do cliente, digitado na tela do Pix para mandar pelo WhatsApp. null apaga. */
+  trocarTelefone: (id: string, telefone: string | null) =>
+    request<Aluguel>(`/api/alugueis/${id}/cliente-telefone`, {
+      method: 'PUT',
+      body: JSON.stringify({ clienteTelefone: telefone }),
     }),
   cancelar: (id: string) => request<Aluguel>(`/api/alugueis/${id}/cancelar`, { method: 'POST' }),
   /** O cliente avisou pessoalmente que vai ficar mais: o tempo volta a contar desde o início. */

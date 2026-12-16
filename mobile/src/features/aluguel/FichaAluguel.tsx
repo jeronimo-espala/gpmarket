@@ -4,17 +4,14 @@ import type { Aluguel } from '../../api/alugueis';
 import { Toldo } from '../../components/Toldo';
 import { reais } from '../../lib/formato';
 import { aReceber } from '../../lib/pagamento';
+import { nomeDoAluguel, resumoItens } from '../../lib/nomeAluguel';
 import { duracao, fimDaCobranca, horario, passouDoBloco, valorAte } from '../../lib/tempo';
 import { colors, fonts, size, space } from '../../theme';
 
 /** localizacao: se a barraca usa a localização do cliente (senão a linha de localização some). */
 type Props = { aluguel: Aluguel; agora: number; localizacao: boolean; onPress: () => void };
 
-/** "2 Guarda-sol, 4 Cadeira de praia". */
-export const resumoItens = (a: Pick<Aluguel, 'itens'>) => a.itens.map((i) => `${i.quantidade} ${i.nome}`).join(', ');
-
-/** Como chamar o aluguel nas listas: o nome do cliente, se o dono anotou; senão, o que ele levou. */
-export const nomeDoAluguel = (a: Pick<Aluguel, 'clienteNome' | 'itens'>) => a.clienteNome ?? resumoItens(a);
+export { nomeDoAluguel, resumoItens };
 
 /**
  * Ficha de um aluguel ativo: o canhoto que o dono olharia para saber quanto cobrar.
@@ -29,6 +26,7 @@ export function FichaAluguel({ aluguel, agora, localizacao, onPress }: Props) {
   const estourou = !pedido && passouDoBloco(aluguel.itens, aluguel.iniciadoEm, agora).length > 0;
   const temLocal = aluguel.latitude != null;
   const nome = nomeDoAluguel(aluguel);
+  const tituloSaoItens = aluguel.numeroDoDia == null && !aluguel.clienteNome;
   const falta = aReceber(aluguel);
   const noFim = falta && aluguel.pagarNoFim && aluguel.status === 'ativo';
   const selo = noFim ? 'Paga no fim' : 'A receber';
@@ -52,7 +50,7 @@ export function FichaAluguel({ aluguel, agora, localizacao, onPress }: Props) {
       )}
       <View style={styles.corpo}>
         <View style={styles.topo}>
-          <Text style={styles.nome} numberOfLines={aluguel.clienteNome ? 1 : 2}>
+          <Text style={styles.nome} numberOfLines={tituloSaoItens ? 2 : 1}>
             {nome}
           </Text>
           <Text style={styles.desde}>desde {horario(aluguel.iniciadoEm, agora)}</Text>
@@ -80,8 +78,8 @@ export function FichaAluguel({ aluguel, agora, localizacao, onPress }: Props) {
       </View>
 
       <View style={styles.pe}>
-        {/* Sem nome, os itens já são o título. */}
-        {aluguel.clienteNome && (
+        {/* Aluguel antigo sem nome: os itens já são o título. */}
+        {!tituloSaoItens && (
           <Text style={styles.itens} numberOfLines={2}>
             {resumoItens(aluguel)}
           </Text>

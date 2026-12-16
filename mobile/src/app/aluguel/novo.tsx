@@ -27,10 +27,6 @@ export default function NovoAluguel() {
   const router = useRouter();
   const [itens, setItens] = useState<Disponibilidade[] | null>(null);
   const [escolhas, setEscolhas] = useState<Record<string, Escolha>>({});
-  const [cliente, setCliente] = useState('');
-  const [telefone, setTelefone] = useState('');
-  // Na correria da praia ninguém digita: nome e telefone ficam escondidos atrás de um link.
-  const [anotar, setAnotar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [tentou, setTentou] = useState(false);
@@ -88,8 +84,10 @@ export default function NovoAluguel() {
     setErro(null);
     try {
       const novo = await alugueisApi.criar(barracaId, {
-        clienteNome: cliente.trim() || null,
-        clienteTelefone: telefone.trim() || null,
+        // Na correria da praia ninguém digita: o aluguel vira "Cliente #07". O celular, se
+        // o dono quiser mandar o Pix pelo WhatsApp, entra na tela do Pix.
+        clienteNome: null,
+        clienteTelefone: null,
         itens: linhas.map(([, e]) => ({
           precoId: e.preco.id,
           quantidade: e.quantidade,
@@ -103,10 +101,10 @@ export default function NovoAluguel() {
       Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm).catch(() => {});
       if (agora) salvarUltimaForma(forma);
       if (agora && forma === 'pix') {
-        // QR único: o cliente paga pela página dele; o "Recebi" fica na tela do QR.
-        router.replace({ pathname: '/aluguel/[id]/qr', params: { id: novo.id, receber: '1' } });
+        // Uma etapa só: o QR do Pix, com o "Recebi" e o envio pelo WhatsApp.
+        router.replace({ pathname: '/aluguel/[id]/pix', params: { id: novo.id, receber: '1' } });
       } else {
-        router.replace({ pathname: '/aluguel/[id]/qr', params: { id: novo.id } });
+        router.back();
       }
     } catch (e) {
       setErro(mensagemDe(e));
@@ -195,33 +193,6 @@ export default function NovoAluguel() {
                 />
               </>
             )}
-          </View>
-        )}
-
-        {!!itens?.length && !anotar && (
-          <Pressable
-            onPress={() => setAnotar(true)}
-            accessibilityRole="button"
-            hitSlop={8}
-            style={({ pressed }) => [styles.anotar, pressed && { opacity: 0.6 }]}
-          >
-            <Text style={styles.anotarTexto}>+ Anotar nome ou telefone do cliente</Text>
-          </Pressable>
-        )}
-
-        {!!itens?.length && anotar && (
-          <View style={styles.cliente}>
-            <Text style={styles.secao}>Cliente</Text>
-            <Text style={styles.secaoAjuda}>Opcional. O nome aparece na ficha para você saber de quem é.</Text>
-            <Campo rotulo="Nome" placeholder="Ex.: João, guarda-sol azul" value={cliente} onChangeText={setCliente} maxLength={120} />
-            <Campo
-              rotulo="Telefone"
-              placeholder="(21) 99999-0000"
-              value={telefone}
-              onChangeText={setTelefone}
-              keyboardType="phone-pad"
-              maxLength={20}
-            />
           </View>
         )}
       </ScrollView>
@@ -370,8 +341,6 @@ const styles = StyleSheet.create({
   combinar: { minHeight: toque.minimo, justifyContent: 'center' },
   combinarTexto: { fontFamily: fonts.texto, fontSize: size.corpo, color: colors.tinta },
   combinarLink: { fontFamily: fonts.textoForte, textDecorationLine: 'underline' },
-  anotar: { alignSelf: 'center', paddingVertical: space.md, minHeight: toque.minimo, justifyContent: 'center' },
-  anotarTexto: { fontFamily: fonts.textoForte, fontSize: size.corpo, color: colors.tinta, textDecorationLine: 'underline' },
   cliente: { marginTop: space.md },
   secao: { fontFamily: fonts.titulo, fontSize: size.destaque + 2, color: colors.tinta },
   secaoAjuda: { fontFamily: fonts.texto, fontSize: size.pequeno + 1, color: colors.tintaSuave, marginBottom: 12 },
