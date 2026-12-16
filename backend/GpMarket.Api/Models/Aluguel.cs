@@ -12,6 +12,8 @@ public class Aluguel
     public string CodigoAcesso { get; set; } = string.Empty; // vai no link do QR; único
     public string? ClienteNome { get; set; }
     public string? ClienteTelefone { get; set; }
+    /// <summary>"Cliente #07": recomeça todo dia (Brasília), por barraca. Null nos aluguéis antigos.</summary>
+    public short? NumeroDoDia { get; set; }
 
     // Vazios até o cliente compartilhar a localização.
     public double? Latitude { get; set; }

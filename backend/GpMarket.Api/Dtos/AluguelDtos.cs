@@ -42,6 +42,7 @@ public record AluguelResponse(
     string LinkCliente,
     string? ClienteNome,
     string? ClienteTelefone,
+    int? NumeroDoDia,
     string Status,
     double? Latitude,
     double? Longitude,

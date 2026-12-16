@@ -31,5 +31,11 @@ public interface IAluguelRepository
     Task<Aluguel?> ObterPorCodigoAcessoAsync(string codigoAcesso);
 
     Task AdicionarAsync(Aluguel aluguel);
+
+    /// <summary>
+    /// Grava o aluguel com o próximo número do dia da barraca (maior desde inicioDoDiaUtc + 1,
+    /// cancelados inclusive). Se outro aparelho pegar o mesmo número ao mesmo tempo, tenta o seguinte.
+    /// </summary>
+    Task AdicionarNumeradoAsync(Aluguel aluguel, DateTime inicioDoDiaUtc);
     Task AtualizarAsync(Aluguel aluguel);
 }

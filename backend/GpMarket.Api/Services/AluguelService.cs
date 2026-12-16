@@ -125,7 +125,7 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
             aluguel.PagoEm = request.Recebido ? agora : null;
         }
 
-        await repository.AdicionarAsync(aluguel);
+        await repository.AdicionarNumeradoAsync(aluguel, EstoqueDoDia.InicioDeHojeUtc(agora));
 
         // Os itens recém-criados não têm o BarracaItem carregado: preenche para a resposta.
         foreach (var item in aluguel.Itens)
@@ -407,7 +407,7 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
 
         return new AluguelResponse(
             a.Id, a.BarracaId, a.CodigoAcesso, LinkCliente(a.CodigoAcesso),
-            a.ClienteNome, a.ClienteTelefone, EnumTextos.StatusAluguel[a.Status],
+            a.ClienteNome, a.ClienteTelefone, a.NumeroDoDia, EnumTextos.StatusAluguel[a.Status],
             a.Latitude, a.Longitude, a.PrecisaoMetros,
             a.LocalizacaoOrigem is null ? null : EnumTextos.OrigemLocalizacao[a.LocalizacaoOrigem.Value],
             a.LocalizacaoEm, a.IniciadoEm, a.FinalizadoEm, a.EncerramentoSolicitadoEm, a.ValorTotal, calculado,

@@ -1,6 +1,7 @@
 using GpMarket.Api.Data;
 using GpMarket.Api.Models;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace GpMarket.Api.Repositories;
 
@@ -73,6 +74,28 @@ public class AluguelRepository(AppDbContext db) : IAluguelRepository
     {
         db.Alugueis.Add(aluguel);
         await db.SaveChangesAsync();
+    }
+
+    public async Task AdicionarNumeradoAsync(Aluguel aluguel, DateTime inicioDoDiaUtc)
+    {
+        db.Alugueis.Add(aluguel);
+        for (var tentativa = 1; ; tentativa++)
+        {
+            var maior = await db.Alugueis
+                .Where(a => a.BarracaId == aluguel.BarracaId && a.IniciadoEm >= inicioDoDiaUtc && a.NumeroDoDia != null)
+                .MaxAsync(a => (int?)a.NumeroDoDia) ?? 0;
+            aluguel.NumeroDoDia = (short)(maior + 1);
+            try
+            {
+                await db.SaveChangesAsync();
+                return;
+            }
+            catch (DbUpdateException e) when (tentativa < 5 && e.InnerException is PostgresException
+                { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ux_alugueis_numero_do_dia" })
+            {
+                // Outro aparelho pegou o mesmo número: o aluguel continua pendente; recalcula e tenta de novo.
+            }
+        }
     }
 
     public async Task AtualizarAsync(Aluguel aluguel)

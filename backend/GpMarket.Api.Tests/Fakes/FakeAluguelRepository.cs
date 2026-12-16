@@ -25,6 +25,15 @@ public class FakeAluguelRepository : IAluguelRepository
         return Task.CompletedTask;
     }
 
+    public Task AdicionarNumeradoAsync(Aluguel aluguel, DateTime inicioDoDiaUtc)
+    {
+        var maior = Alugueis
+            .Where(a => a.BarracaId == aluguel.BarracaId && a.IniciadoEm >= inicioDoDiaUtc)
+            .Max(a => (int?)a.NumeroDoDia) ?? 0;
+        aluguel.NumeroDoDia = (short)(maior + 1);
+        return AdicionarAsync(aluguel);
+    }
+
     public Task<Aluguel?> ObterPorIdAsync(Guid id) =>
         Task.FromResult(Alugueis.FirstOrDefault(a => a.Id == id));
 

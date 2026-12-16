@@ -117,6 +117,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(a => a.CodigoAcesso).HasColumnName("codigo_acesso").HasMaxLength(16).IsRequired();
             e.Property(a => a.ClienteNome).HasColumnName("cliente_nome").HasMaxLength(120);
             e.Property(a => a.ClienteTelefone).HasColumnName("cliente_telefone").HasMaxLength(20);
+            e.Property(a => a.NumeroDoDia).HasColumnName("numero_do_dia");
             e.Property(a => a.Latitude).HasColumnName("latitude");
             e.Property(a => a.Longitude).HasColumnName("longitude");
             e.Property(a => a.PrecisaoMetros).HasColumnName("precisao_metros");
