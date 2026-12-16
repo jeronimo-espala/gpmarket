@@ -94,7 +94,19 @@ public record AluguelPublicoResponse(
     bool LocalizacaoAtiva,
     bool LocalizacaoEnviada,
     DateTime? EncerramentoSolicitadoEm,
-    List<AluguelPublicoItemResponse> Itens);
+    List<AluguelPublicoItemResponse> Itens,
+    PagamentoPublicoResponse? Pagamento);
+
+/// <summary>
+/// O que a página do cliente mostra sobre o pagamento. Situacao: "pagar_pix", "pagar_na_barraca" ou "pago".
+/// Pix e WhatsApp só vêm em "pagar_pix". Ver Services/PagamentoPublico.cs.
+/// </summary>
+public record PagamentoPublicoResponse(
+    string Situacao,
+    decimal Valor,
+    string? Forma,
+    string? PixCopiaECola,
+    string? WhatsAppBarraca);
 
 public record AluguelPublicoItemResponse(
     string Nome,

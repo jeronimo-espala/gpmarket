@@ -283,7 +283,8 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
 
         return Resultado<AluguelPublicoResponse>.Ok(new AluguelPublicoResponse(
             aluguel.Barraca!.Nome, aluguel.Barraca.Praia, EnumTextos.StatusAluguel[aluguel.Status],
-            aluguel.Barraca.LocalizacaoCliente, aluguel.Latitude is not null, aluguel.EncerramentoSolicitadoEm, itens));
+            aluguel.Barraca.LocalizacaoCliente, aluguel.Latitude is not null, aluguel.EncerramentoSolicitadoEm, itens,
+            PagamentoPublico.Montar(aluguel)));
     }
 
     public async Task<Resultado<bool>> RegistrarLocalizacaoAsync(string codigoAcesso, LocalizacaoRequest request)
