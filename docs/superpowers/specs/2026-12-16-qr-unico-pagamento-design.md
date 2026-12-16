@@ -51,8 +51,10 @@ da barraca (V5) e `barracas.telefone`.
 | Pagar agora, Pix, `pago_em` vazio | Valor, "Copiar Pix", "Enviar comprovante no WhatsApp" |
 | Pagar agora, dinheiro/cartão, `pago_em` vazio | "Pague R$ X na barraca" (sem botões) |
 | `pago_em` preenchido | "Pago R$ X ✓" (forma), sem cobrança |
-| Pagar no fim, ainda ativo | Nada de pagamento |
-| Pagar no fim, encerrado com Pix sem `pago_em` | Igual à primeira linha, com o valor final |
+| Pagar no fim | Nada de pagamento |
+
+A página só abre aluguel **ativo** (encerrado dá "Este aluguel já foi encerrado."). Por isso
+quem paga no fim continua acertando como hoje: a tela do Pix no app do dono, no encerramento.
 
 Barraca **sem chave Pix**: não aparece "Copiar Pix". Barraca **sem telefone**: o botão do
 WhatsApp vira o texto "Mostre o comprovante na barraca".
