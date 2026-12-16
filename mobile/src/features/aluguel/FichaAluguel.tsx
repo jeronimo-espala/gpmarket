@@ -8,8 +8,7 @@ import { nomeDoAluguel, resumoItens } from '../../lib/nomeAluguel';
 import { duracao, fimDaCobranca, horario, passouDoBloco, valorAte } from '../../lib/tempo';
 import { colors, fonts, size, space } from '../../theme';
 
-/** localizacao: se a barraca usa a localização do cliente (senão a linha de localização some). */
-type Props = { aluguel: Aluguel; agora: number; localizacao: boolean; onPress: () => void };
+type Props = { aluguel: Aluguel; agora: number; onPress: () => void };
 
 export { nomeDoAluguel, resumoItens };
 
@@ -17,14 +16,13 @@ export { nomeDoAluguel, resumoItens };
  * Ficha de um aluguel ativo: o canhoto que o dono olharia para saber quanto cobrar.
  * Toldo listrado no topo, tempo e valor correndo em números grandes.
  */
-export function FichaAluguel({ aluguel, agora, localizacao, onPress }: Props) {
+export function FichaAluguel({ aluguel, agora, onPress }: Props) {
   // Se o cliente pediu para encerrar, tempo e valor ficam parados na hora do pedido.
   const pedido = aluguel.encerramentoSolicitadoEm;
   const fim = fimDaCobranca(aluguel, agora);
   const tempo = duracao(fim - new Date(aluguel.iniciadoEm).getTime());
   const valor = valorAte(aluguel.itens, aluguel.iniciadoEm, fim);
   const estourou = !pedido && passouDoBloco(aluguel.itens, aluguel.iniciadoEm, agora).length > 0;
-  const temLocal = aluguel.latitude != null;
   const nome = nomeDoAluguel(aluguel);
   const tituloSaoItens = aluguel.numeroDoDia == null && !aluguel.clienteNome;
   const falta = aReceber(aluguel);
@@ -85,18 +83,6 @@ export function FichaAluguel({ aluguel, agora, localizacao, onPress }: Props) {
           </Text>
         )}
         <View style={styles.local}>
-          {localizacao && (
-            <>
-              <MaterialCommunityIcons
-                name={temLocal ? 'map-marker-check' : 'map-marker-question-outline'}
-                size={18}
-                color={temLocal ? colors.pago : colors.tintaSuave}
-              />
-              <Text style={[styles.localTexto, temLocal && { color: colors.pago }]}>
-                {temLocal ? 'Localização recebida' : 'Cliente ainda não enviou a localização'}
-              </Text>
-            </>
-          )}
           {falta && <Text style={noFim ? styles.seloNoFim : styles.seloAReceber}>{selo}</Text>}
         </View>
       </View>
@@ -158,5 +144,4 @@ const styles = StyleSheet.create({
   local: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   seloAReceber: { marginLeft: 'auto', fontFamily: fonts.textoForte, fontSize: size.pequeno, color: colors.sinal },
   seloNoFim: { marginLeft: 'auto', fontFamily: fonts.textoForte, fontSize: size.pequeno, color: colors.tintaSuave },
-  localTexto: { flexShrink: 1, fontFamily: fonts.textoMedio, fontSize: size.pequeno, color: colors.tintaSuave },
 });
