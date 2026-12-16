@@ -22,6 +22,7 @@ import { Campo } from '../../../components/Campo';
 import { Toldo } from '../../../components/Toldo';
 import { reais } from '../../../lib/formato';
 import { nomeDoAluguel } from '../../../lib/nomeAluguel';
+import { celularCompleto } from '../../../lib/celular';
 import { chaveParaMostrar, pixCopiaECola } from '../../../lib/pix';
 import { abrirWhatsApp } from '../../../lib/whatsapp';
 import { colors, fonts, size, space } from '../../../theme';
@@ -109,7 +110,9 @@ export default function PixAluguel() {
     setDigitando(true);
   };
 
-  const celularValido = celular.replace(/\D/g, '').length >= 8;
+  const celularValido = celularCompleto(celular);
+  // Só reclama depois que o dono digitou o bastante para ser um número sem DDD.
+  const faltaDdd = !celularValido && celular.replace(/\D/g, '').length >= 8;
 
   const abrirConversa = () => {
     if (!codigo || !celularValido) return;
@@ -197,6 +200,8 @@ export default function PixAluguel() {
                 maxLength={20}
                 autoFocus
                 grande
+                erro={faltaDdd}
+                ajuda={faltaDdd ? 'Coloque o DDD, ex.: (21) 99999-0000.' : undefined}
               />
             </View>
           </>

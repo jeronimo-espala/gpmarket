@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Disponibilidade, FormaPagamento, OpcaoPreco, alugueisApi } from '../../api/alugueis';
@@ -13,6 +13,8 @@ import { Tela } from '../../components/Tela';
 import { lerValor, nomeModalidade, reais, valorParaCampo } from '../../lib/formato';
 import { FORMAS, valorPrimeiroBloco } from '../../lib/pagamento';
 import { lerUltimaForma, salvarUltimaForma } from '../../lib/formaLembrada';
+import { deixarAviso } from '../../lib/avisoPendente';
+import { nomeDoAluguel } from '../../lib/nomeAluguel';
 import { textoLivres } from '../../lib/estoque';
 import { colors, fonts, raio, size, space, toque } from '../../theme';
 
@@ -98,12 +100,15 @@ export default function NovoAluguel() {
         valorPago: agora ? pago : null,
         recebido: agora && forma !== 'pix',
       });
-      Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm).catch(() => {});
+      if (Platform.OS === 'android') Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm).catch(() => {});
+      else Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       if (agora) salvarUltimaForma(forma);
       if (agora && forma === 'pix') {
         // Uma etapa só: o QR do Pix, com o "Recebi" e o envio pelo WhatsApp.
         router.replace({ pathname: '/aluguel/[id]/pix', params: { id: novo.id, receber: '1' } });
       } else {
+        // Sem QR: a barraca mostra o número para o dono falar ao cliente.
+        deixarAviso(`${nomeDoAluguel(novo)} criado`);
         router.back();
       }
     } catch (e) {

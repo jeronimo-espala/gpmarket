@@ -5,6 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { Aluguel, alugueisApi } from '../../../api/alugueis';
 import { mensagemDe } from '../../../api/http';
 import { Aviso } from '../../../components/Aviso';
+import { pegarAviso } from '../../../lib/avisoPendente';
 import { Botao } from '../../../components/Botao';
 import { FichaAluguel } from '../../../features/aluguel/FichaAluguel';
 import { useBarraca } from '../../../features/barraca/BarracaContext';
@@ -15,6 +16,7 @@ import { usePuxarParaAtualizar } from '../../../lib/usePuxarParaAtualizar';
 
 // Recarrega de tempos em tempos para ver a localização e os pedidos de encerramento do QR.
 const RECARREGAR_MS = 3000;
+const RECADO_MS = 5000;
 
 /** Pedidos de encerramento primeiro (o mais antigo antes); depois os aluguéis mais antigos. */
 function ordenar(lista: Aluguel[]): Aluguel[] {
@@ -59,6 +61,18 @@ export default function NaRua() {
     [barraca.id],
   );
 
+  // Recado do novo aluguel ("Cliente #07 criado"): aparece por alguns segundos.
+  const [recado, setRecado] = useState<string | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      const texto = pegarAviso();
+      if (!texto) return;
+      setRecado(texto);
+      const t = setTimeout(() => setRecado(null), RECADO_MS);
+      return () => clearTimeout(t);
+    }, []),
+  );
+
   useFocusEffect(
     useCallback(() => {
       carregar();
@@ -85,6 +99,11 @@ export default function NaRua() {
         ListHeaderComponent={
           <>
             {erro && <Aviso texto={erro} />}
+            {recado && (
+              <View style={styles.recado} accessibilityLiveRegion="polite" accessibilityRole="alert">
+                <Text style={styles.recadoTexto}>{recado}</Text>
+              </View>
+            )}
             {aReceber.length > 0 && (
               <Pressable
                 onPress={() => router.push({ pathname: '/aluguel/a-receber', params: { barracaId: barraca.id } })}
@@ -144,6 +163,8 @@ export default function NaRua() {
 }
 
 const styles = StyleSheet.create({
+  recado: { backgroundColor: colors.pago, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 16, marginBottom: space.sm },
+  recadoTexto: { fontFamily: fonts.numero, fontSize: 24, color: colors.papel, textAlign: 'center' },
   lista: { paddingHorizontal: space.md, paddingTop: space.xs, paddingBottom: space.md },
   faixa: {
     minHeight: toque.principal,
