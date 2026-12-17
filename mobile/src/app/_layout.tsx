@@ -66,6 +66,7 @@ function Raiz() {
           <Stack.Screen name="aluguel/a-receber" />
           <Stack.Screen name="aluguel/[id]/index" />
           <Stack.Screen name="aluguel/[id]/pix" />
+          <Stack.Screen name="aluguel/[id]/qr" />
         </Stack.Protected>
       </Stack>
       {usuario && <AbrirAluguelPelaNotificacao />}

@@ -3,6 +3,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { Aluguel } from '../../api/alugueis';
 import { Toldo } from '../../components/Toldo';
 import { reais } from '../../lib/formato';
+import { modoDe } from '../../lib/modoPraia';
 import { situacaoPagamento } from '../../lib/pagamento';
 import { SeloPagamento, rotuloSituacao } from '../../components/SeloPagamento';
 import { nomeDoAluguel, resumoItens } from '../../lib/nomeAluguel';
@@ -27,6 +28,8 @@ export function FichaAluguel({ aluguel, agora, onPress }: Props) {
   const nome = nomeDoAluguel(aluguel);
   const tituloSaoItens = aluguel.numeroDoDia == null && !aluguel.clienteNome;
   const situacao = situacaoPagamento(aluguel);
+  const tranquila = modoDe(aluguel.modo) === 'tranquila';
+  const temLocal = aluguel.latitude != null;
 
   return (
     <Pressable
@@ -82,6 +85,18 @@ export function FichaAluguel({ aluguel, agora, onPress }: Props) {
           </Text>
         )}
         <View style={styles.local}>
+          {tranquila && (
+            <>
+              <MaterialCommunityIcons
+                name={temLocal ? 'map-marker-check' : 'map-marker-question-outline'}
+                size={18}
+                color={temLocal ? colors.pago : colors.tintaSuave}
+              />
+              <Text style={[styles.localTexto, temLocal && { color: colors.pago }]}>
+                {temLocal ? 'Localização recebida' : 'Cliente ainda não enviou a localização'}
+              </Text>
+            </>
+          )}
           {situacao && <SeloPagamento situacao={situacao} />}
         </View>
       </View>
@@ -141,4 +156,5 @@ const styles = StyleSheet.create({
   pe: { paddingHorizontal: space.md, paddingBottom: 14, gap: 6 },
   itens: { fontFamily: fonts.textoForte, fontSize: size.corpo, color: colors.tinta, lineHeight: 22 },
   local: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
+  localTexto: { flex: 1, fontFamily: fonts.textoMedio, fontSize: size.pequeno, color: colors.tintaSuave },
 });

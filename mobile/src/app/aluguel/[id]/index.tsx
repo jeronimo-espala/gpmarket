@@ -9,9 +9,13 @@ import { Aviso } from '../../../components/Aviso';
 import { Botao } from '../../../components/Botao';
 import { Escolha } from '../../../components/Escolha';
 import { Folha } from '../../../components/Folha';
-import { Tela } from '../../../components/Tela';
+import { IconeAcao, Tela } from '../../../components/Tela';
 import { nomeDoAluguel } from '../../../features/aluguel/FichaAluguel';
 import { FinalizarFolha } from '../../../features/aluguel/FinalizarFolha';
+import { MapaAteCliente } from '../../../features/aluguel/MapaAteCliente';
+import { MapaPonto } from '../../../features/barraca/MapaPonto';
+import { modoDe } from '../../../lib/modoPraia';
+import { PRECISAO_ACEITAVEL_M } from '../../../lib/geo';
 import { FORMAS, aReceber, comoPagou, situacaoPagamento, textoPagamento } from '../../../lib/pagamento';
 import { SeloPagamento } from '../../../components/SeloPagamento';
 import { nomeModalidade, reais } from '../../../lib/formato';
@@ -173,6 +177,8 @@ export default function DetalheAluguel() {
   const tempo = duracao(fim - new Date(aluguel.iniciadoEm).getTime());
   const valorAgora = valorAte(aluguel.itens, aluguel.iniciadoEm, fim);
   const estourados = ativo && !pedido ? passouDoBloco(aluguel.itens, aluguel.iniciadoEm, agora) : [];
+  const tranquila = modoDe(aluguel.modo) === 'tranquila';
+  const temLocal = aluguel.latitude != null && aluguel.longitude != null;
 
   const subtitulo = ativo
     ? `Desde ${horario(aluguel.iniciadoEm, agora)}`
@@ -183,6 +189,16 @@ export default function DetalheAluguel() {
       titulo={nomeDoAluguel(aluguel)}
       subtitulo={subtitulo}
       onVoltar={() => router.back()}
+      acao={
+        ativo &&
+        tranquila && (
+          <IconeAcao
+            icone="qrcode"
+            rotulo="Mostrar o QR de novo"
+            onPress={() => router.push({ pathname: '/aluguel/[id]/qr', params: { id: aluguel.id } })}
+          />
+        )
+      }
       rodape={
         ativo && (
           <>
@@ -303,6 +319,56 @@ export default function DetalheAluguel() {
           ))}
         </View>
 
+        {tranquila && (
+          <>
+            <Text style={styles.secao}>Onde está</Text>
+            {temLocal ? (
+              <>
+                {ativo ? (
+                  <MapaAteCliente
+                    cliente={{ latitude: aluguel.latitude!, longitude: aluguel.longitude! }}
+                    precisao={aluguel.precisaoMetros}
+                    estiloMapa={styles.mapa}
+                  />
+                ) : (
+                  <View style={styles.mapa}>
+                    <MapaPonto
+                      ponto={{ latitude: aluguel.latitude!, longitude: aluguel.longitude! }}
+                      precisao={aluguel.precisaoMetros}
+                    />
+                  </View>
+                )}
+                <Text style={styles.nota}>
+                  Enviada pelo cliente às {horario(aluguel.localizacaoEm!, agora)}
+                  {aluguel.precisaoMetros != null
+                    ? `, precisão de cerca de ${Math.round(aluguel.precisaoMetros)} m: o cliente está em algum ponto da área amarela`
+                    : ''}
+                  .
+                </Text>
+                {aluguel.precisaoMetros != null && aluguel.precisaoMetros > PRECISAO_ACEITAVEL_M && (
+                  <Text style={styles.alerta}>
+                    Localização pouco precisa: o cliente pode estar longe do pino. Peça para ele enviar de novo pelo QR.
+                  </Text>
+                )}
+                <Botao
+                  titulo="Abrir no app de mapas"
+                  variante="contorno"
+                  onPress={() => Linking.openURL(`geo:0,0?q=${aluguel.latitude},${aluguel.longitude}(Aluguel)`)}
+                />
+              </>
+            ) : (
+              <View style={styles.semLocal}>
+                <MaterialCommunityIcons name="map-marker-question-outline" size={26} color={colors.tintaSuave} />
+                <Text style={styles.semLocalTexto}>
+                  {ativo
+                    ? 'O cliente ainda não enviou a localização. Mostre o QR de novo pelo ícone no alto da tela.'
+                    : 'O cliente não enviou a localização.'}
+                </Text>
+              </View>
+            )}
+          </>
+        )}
+
         {aluguel.clienteTelefone && (
           <Botao
             titulo={`Ligar para ${aluguel.clienteTelefone}`}
@@ -390,6 +456,7 @@ const styles = StyleSheet.create({
   },
   placarMenor: { fontSize: size.titulo, color: 'rgba(255,255,255,0.72)' },
   nota: { fontFamily: fonts.texto, fontSize: size.pequeno, lineHeight: 20, color: colors.tintaSuave, marginBottom: space.sm },
+  alerta: { fontFamily: fonts.textoForte, fontSize: size.pequeno, lineHeight: 20, color: colors.sinal, marginBottom: space.sm },
   secao: {
     fontFamily: fonts.titulo,
     fontSize: size.destaque + 2,
@@ -410,6 +477,26 @@ const styles = StyleSheet.create({
   itemNome: { fontFamily: fonts.textoForte, fontSize: size.corpo + 1, color: colors.tinta },
   itemPreco: { fontFamily: fonts.texto, fontSize: size.pequeno + 1, color: colors.tintaSuave },
   itemTabela: { textDecorationLine: 'line-through' },
+  mapa: {
+    height: 200,
+    borderRadius: raio.campo,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: colors.tinta,
+    marginBottom: space.sm,
+  },
+  semLocal: {
+    flexDirection: 'row',
+    gap: space.sm,
+    alignItems: 'center',
+    backgroundColor: colors.papel,
+    borderRadius: raio.campo,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.tintaSuave,
+    padding: space.md,
+  },
+  semLocalTexto: { flex: 1, fontFamily: fonts.texto, fontSize: size.corpo, lineHeight: 22, color: colors.tinta },
   pagamento: {
     flexDirection: 'row',
     justifyContent: 'space-between',
