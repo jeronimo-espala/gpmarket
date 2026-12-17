@@ -1,4 +1,4 @@
-/** Textos da tela do QR: com ou sem a localização do cliente (ligada pelo admin por barraca). */
+/** Textos da tela do QR: com ou sem a localização do cliente (só no aluguel do modo tranquilo). */
 export function textosQr(localizacao: boolean): { explicacao: string; mensagem: (link: string) => string } {
   if (localizacao) {
     return {

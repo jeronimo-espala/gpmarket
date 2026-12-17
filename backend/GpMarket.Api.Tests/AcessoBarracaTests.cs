@@ -76,6 +76,11 @@ public class AcessoBarracaTests
         Assert.True(typeof(BarracasController).GetMethod(nameof(BarracasController.Atualizar))!
             .GetCustomAttribute<AcessoBarracaAttribute>()!.SoDono);
 
+    [Fact]
+    public void Trocar_modo_exige_soDono() =>
+        Assert.True(typeof(BarracasController).GetMethod(nameof(BarracasController.TrocarModo))!
+            .GetCustomAttribute<AcessoBarracaAttribute>()!.SoDono);
+
     private class FakeAcesso : IAcessoBarracaRepository
     {
         public Guid Barraca = Guid.NewGuid();

@@ -42,6 +42,8 @@ export default function NaRua() {
   const [modo, setModo] = useState<ModoPraia>(modoDe(barraca.modo));
   const [erroModo, setErroModo] = useState<string | null>(null);
   const trocando = useRef(false);
+  // Conta os toques no seletor: uma busca que começou antes de um toque não pode desfazê-lo.
+  const trocas = useRef(0);
   // Pedidos já vistos, para vibrar só quando chega um novo (e não na primeira carga).
   const pedidosVistos = useRef<Set<string> | null>(null);
 
@@ -51,10 +53,11 @@ export default function NaRua() {
         // A faixa é um extra: se esta busca falhar, a lista de ativos segue funcionando.
         const encerrados = alugueisApi.encerradosAReceber(barraca.id).catch(() => null);
         // O modo também é um extra: se falhar, fica o último conhecido.
+        const trocasAoIniciar = trocas.current;
         const modoAtual = barracasApi.obter(barraca.id).then((b) => b.modo).catch(() => null);
         const lista = await alugueisApi.listar(barraca.id, 'ativo');
         const m = await modoAtual;
-        if (m && !trocando.current) setModo(modoDe(m));
+        if (m && !trocando.current && trocas.current === trocasAoIniciar) setModo(modoDe(m));
         const pendentes = await encerrados;
         if (pendentes) setAReceber(pendentes);
         const pedidos = new Set(lista.filter((a) => a.encerramentoSolicitadoEm).map((a) => a.id));
@@ -96,6 +99,7 @@ export default function NaRua() {
     if (novo === modo || trocando.current) return;
     const antes = modo;
     trocando.current = true;
+    trocas.current += 1;
     setErroModo(null);
     setModo(novo);
     try {

@@ -159,6 +159,7 @@ export default function NovoAluguel() {
               titulo={tituloBotao}
               onPress={alugar}
               carregando={salvando}
+              desabilitado={modo === null}
               extra={linhas.length ? <Text style={styles.total}>{reais(total)}</Text> : undefined}
             />
           </>

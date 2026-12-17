@@ -27,7 +27,7 @@ import { abrirWhatsApp } from '../../../lib/whatsapp';
 import { reais } from '../../../lib/formato';
 import { colors, fonts, size, space } from '../../../theme';
 
-// Enquanto o QR está na tela, confere se o cliente já mandou a localização (só se a barraca usa).
+// Enquanto o QR está na tela, confere se o cliente já mandou a localização (só no aluguel do modo tranquilo).
 const CONFERIR_MS = 4000;
 
 /**

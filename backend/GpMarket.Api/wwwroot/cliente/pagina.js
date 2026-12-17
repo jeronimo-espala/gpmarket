@@ -132,8 +132,10 @@ function desenhar(a) {
   $('carregando').hidden = true;
   $('aluguel').hidden = false;
   localizacaoAtiva = a.localizacaoAtiva !== false;
+  // O campo vale "aluguel tranquilo": só nele a página pede localização e encerramento.
+  document.querySelector('.encerrar-bloco').hidden = !localizacaoAtiva;
   if (!localizacaoAtiva) {
-    // Barraca sem localização do cliente: a página serve só para pedir o encerramento.
+    // Aluguel lotado: a página mostra só o resumo e o pagamento (o servidor recusa localização e encerramento).
     $('pedir').hidden = true;
     $('enviado').hidden = true;
   } else {
