@@ -7,7 +7,8 @@ import { Aviso } from '../../../components/Aviso';
 import { nomeDoAluguel, resumoItens } from '../../../features/aluguel/FichaAluguel';
 import { useBarraca } from '../../../features/barraca/BarracaContext';
 import { reais } from '../../../lib/formato';
-import { aReceber, nomeForma } from '../../../lib/pagamento';
+import { aReceber, nomeForma, situacaoPagamento } from '../../../lib/pagamento';
+import { SeloPagamento } from '../../../components/SeloPagamento';
 import { duracao } from '../../../lib/tempo';
 import { colors, fonts, size, space, toque } from '../../../theme';
 import { usePuxarParaAtualizar } from '../../../lib/usePuxarParaAtualizar';
@@ -107,7 +108,7 @@ export default function Historico() {
               index === section.data.length - 1 && styles.ultima,
             ]}
             accessibilityRole="button"
-            accessibilityLabel={`${nomeDoAluguel(item)}, ${hm(item.iniciadoEm)} às ${hm(item.finalizadoEm!)}, ${cancelado ? 'cancelado' : reais(item.valorTotal ?? 0)}${falta ? ', a receber' : forma ? `, ${forma}` : ''}`}
+            accessibilityLabel={`${nomeDoAluguel(item)}, ${hm(item.iniciadoEm)} às ${hm(item.finalizadoEm!)}, ${cancelado ? 'cancelado' : reais(item.valorTotal ?? 0)}${falta ? ', a receber' : `, pago${forma ? ` ${forma}` : ''}`}`}
           >
             <View style={{ flex: 1 }}>
               <Text style={styles.horas}>
@@ -124,11 +125,10 @@ export default function Historico() {
             ) : (
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={styles.valor}>{reais(item.valorTotal ?? 0)}</Text>
-                {falta ? (
-                  <Text style={styles.aReceber}>A receber</Text>
-                ) : (
-                  forma && <Text style={styles.forma}>{forma}</Text>
-                )}
+                <View style={styles.situacao}>
+                  {!falta && forma && <Text style={styles.forma}>{forma}</Text>}
+                  <SeloPagamento situacao={situacaoPagamento(item)!} />
+                </View>
               </View>
             )}
           </Pressable>
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
     fontSize: size.pequeno,
     color: colors.sinal,
   },
-  aReceber: { fontFamily: fonts.textoForte, fontSize: size.pequeno, color: colors.sinal },
+  situacao: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   forma: { fontFamily: fonts.textoMedio, fontSize: size.pequeno, color: colors.tintaSuave },
   vazio: { paddingTop: space.lg, paddingHorizontal: space.xs, maxWidth: 360 },
   vazioTitulo: { fontFamily: fonts.titulo, fontSize: size.titulo, color: colors.tinta, marginBottom: space.sm },

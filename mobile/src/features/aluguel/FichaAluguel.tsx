@@ -3,7 +3,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { Aluguel } from '../../api/alugueis';
 import { Toldo } from '../../components/Toldo';
 import { reais } from '../../lib/formato';
-import { aReceber } from '../../lib/pagamento';
+import { situacaoPagamento } from '../../lib/pagamento';
+import { SeloPagamento, rotuloSituacao } from '../../components/SeloPagamento';
 import { nomeDoAluguel, resumoItens } from '../../lib/nomeAluguel';
 import { duracao, fimDaCobranca, horario, passouDoBloco, valorAte } from '../../lib/tempo';
 import { colors, fonts, size, space } from '../../theme';
@@ -25,16 +26,14 @@ export function FichaAluguel({ aluguel, agora, onPress }: Props) {
   const estourou = !pedido && passouDoBloco(aluguel.itens, aluguel.iniciadoEm, agora).length > 0;
   const nome = nomeDoAluguel(aluguel);
   const tituloSaoItens = aluguel.numeroDoDia == null && !aluguel.clienteNome;
-  const falta = aReceber(aluguel);
-  const noFim = falta && aluguel.pagarNoFim && aluguel.status === 'ativo';
-  const selo = noFim ? 'Paga no fim' : 'A receber';
+  const situacao = situacaoPagamento(aluguel);
 
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [styles.ficha, pressed && { transform: [{ scale: 0.985 }] }]}
       accessibilityRole="button"
-      accessibilityLabel={`${pedido ? 'Cliente pediu para encerrar. ' : ''}${nome}, desde ${horario(aluguel.iniciadoEm, agora)}, ${tempo}, ${reais(valor)}${pedido ? '' : ' até agora'}. ${resumoItens(aluguel)}${falta ? `. ${selo}` : ''}`}
+      accessibilityLabel={`${pedido ? 'Cliente pediu para encerrar. ' : ''}${nome}, desde ${horario(aluguel.iniciadoEm, agora)}, ${tempo}, ${reais(valor)}${pedido ? '' : ' até agora'}. ${resumoItens(aluguel)}${situacao ? `. ${rotuloSituacao(situacao)}` : ''}`}
       accessibilityHint="Abrir para encerrar ou cancelar"
     >
       <Toldo faixa={22} altura={10} />
@@ -83,7 +82,7 @@ export function FichaAluguel({ aluguel, agora, onPress }: Props) {
           </Text>
         )}
         <View style={styles.local}>
-          {falta && <Text style={noFim ? styles.seloNoFim : styles.seloAReceber}>{selo}</Text>}
+          {situacao && <SeloPagamento situacao={situacao} />}
         </View>
       </View>
     </Pressable>
@@ -141,7 +140,5 @@ const styles = StyleSheet.create({
   },
   pe: { paddingHorizontal: space.md, paddingBottom: 14, gap: 6 },
   itens: { fontFamily: fonts.textoForte, fontSize: size.corpo, color: colors.tinta, lineHeight: 22 },
-  local: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  seloAReceber: { marginLeft: 'auto', fontFamily: fonts.textoForte, fontSize: size.pequeno, color: colors.sinal },
-  seloNoFim: { marginLeft: 'auto', fontFamily: fonts.textoForte, fontSize: size.pequeno, color: colors.tintaSuave },
+  local: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
 });

@@ -12,7 +12,8 @@ import { Folha } from '../../../components/Folha';
 import { Tela } from '../../../components/Tela';
 import { nomeDoAluguel } from '../../../features/aluguel/FichaAluguel';
 import { FinalizarFolha } from '../../../features/aluguel/FinalizarFolha';
-import { FORMAS, aReceber, comoPagou, textoPagamento } from '../../../lib/pagamento';
+import { FORMAS, aReceber, comoPagou, situacaoPagamento, textoPagamento } from '../../../lib/pagamento';
+import { SeloPagamento } from '../../../components/SeloPagamento';
 import { nomeModalidade, reais } from '../../../lib/formato';
 import { duracao, fimDaCobranca, horario, passouDoBloco, useAgora, valorAte } from '../../../lib/tempo';
 import { abrirWhatsApp } from '../../../lib/whatsapp';
@@ -242,7 +243,10 @@ export default function DetalheAluguel() {
           )}
         {aluguel.status !== 'cancelado' && (
           <View style={styles.pagamento}>
-            <Text style={styles.pagamentoTexto}>{textoPagamento(aluguel)}</Text>
+            <View style={{ flex: 1, gap: 6 }}>
+              <SeloPagamento situacao={situacaoPagamento(aluguel)!} grande />
+              <Text style={styles.pagamentoTexto}>{textoPagamento(aluguel)}</Text>
+            </View>
             <Pressable
               onPress={() => {
                 setErroForma(null);
@@ -413,7 +417,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
     marginTop: space.xs,
   },
-  pagamentoTexto: { flex: 1, fontFamily: fonts.textoForte, fontSize: size.corpo, color: colors.tinta },
+  pagamentoTexto: { fontFamily: fonts.textoForte, fontSize: size.corpo, color: colors.tinta },
   link: { fontFamily: fonts.textoForte, fontSize: size.corpo, color: colors.tinta, textDecorationLine: 'underline' },
   botaoValor: { fontFamily: fonts.numero, fontSize: 26, color: colors.tinta },
 });

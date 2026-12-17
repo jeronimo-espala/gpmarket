@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FORMAS, aReceber, nomeForma, textoPagamento, valorPrimeiroBloco } from './pagamento.ts';
+import { FORMAS, aReceber, nomeForma, situacaoPagamento, textoPagamento, valorPrimeiroBloco } from './pagamento.ts';
 
 const base = { status: 'ativo' as const, pagoEm: null, formaPagamento: null, valorTotal: null, pagarNoFim: false };
 
@@ -38,3 +38,11 @@ test('textoPagamento: finalizado e não pago vira a receber', () =>
     textoPagamento({ ...base, status: 'finalizado', pagarNoFim: true, formaPagamento: 'dinheiro', valorTotal: 70 }),
     'A receber R$ 70 em dinheiro',
   ));
+
+test('situacaoPagamento', () => {
+  assert.equal(situacaoPagamento({ status: 'ativo', pagoEm: '2026-12-15T12:00:00Z', pagarNoFim: false }), 'pago');
+  assert.equal(situacaoPagamento({ status: 'ativo', pagoEm: null, pagarNoFim: true }), 'noFim');
+  assert.equal(situacaoPagamento({ status: 'finalizado', pagoEm: null, pagarNoFim: true }), 'aReceber');
+  assert.equal(situacaoPagamento({ status: 'ativo', pagoEm: null, pagarNoFim: false }), 'aReceber');
+  assert.equal(situacaoPagamento({ status: 'cancelado', pagoEm: null, pagarNoFim: false }), null);
+});

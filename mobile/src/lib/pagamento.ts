@@ -37,3 +37,13 @@ export function textoPagamento(
   if (a.pagarNoFim && a.status === 'ativo') return 'Paga no fim';
   return `A receber${valor}${como}`;
 }
+
+export type Situacao = 'pago' | 'noFim' | 'aReceber';
+
+/** Situação para o selo; null em cancelado. */
+export function situacaoPagamento(a: Pick<Aluguel, 'status' | 'pagoEm' | 'pagarNoFim'>): Situacao | null {
+  if (a.status === 'cancelado') return null;
+  if (a.pagoEm !== null) return 'pago';
+  if (a.pagarNoFim && a.status === 'ativo') return 'noFim';
+  return 'aReceber';
+}
