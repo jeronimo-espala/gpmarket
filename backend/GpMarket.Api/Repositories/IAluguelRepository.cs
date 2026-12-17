@@ -6,6 +6,9 @@ public interface IAluguelRepository
 {
     Task<bool> BarracaExisteAsync(Guid barracaId);
 
+    /// <returns>O modo atual da barraca, ou null quando ela não existe.</returns>
+    Task<ModoPraia?> ObterModoDaBarracaAsync(Guid barracaId);
+
     /// <summary>Itens ativos da barraca com as opções de preço ativas.</summary>
     Task<List<BarracaItem>> ListarItensAtivosComPrecosAsync(Guid barracaId);
 

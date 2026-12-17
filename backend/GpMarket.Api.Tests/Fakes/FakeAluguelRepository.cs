@@ -9,7 +9,12 @@ public class FakeAluguelRepository : IAluguelRepository
     public List<Aluguel> Alugueis { get; } = [];
     public List<BarracaPreco> Precos { get; } = [];
 
+    /// <summary>Modo que a barraca devolve; null = a barraca não existe.</summary>
+    public ModoPraia? ModoBarraca { get; set; } = ModoPraia.Lotada;
+
     public Task<bool> BarracaExisteAsync(Guid barracaId) => Task.FromResult(true);
+
+    public Task<ModoPraia?> ObterModoDaBarracaAsync(Guid barracaId) => Task.FromResult(ModoBarraca);
 
     public Task<List<BarracaPreco>> ObterPrecosAsync(IEnumerable<Guid> ids) =>
         Task.FromResult(Precos.Where(p => ids.Contains(p.Id)).ToList());

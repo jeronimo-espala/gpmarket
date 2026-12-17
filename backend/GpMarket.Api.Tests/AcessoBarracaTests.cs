@@ -196,19 +196,19 @@ public class AcessoBarracaTests
     }
 
     [Fact]
-    public async Task Atualizar_pelo_dono_nao_muda_localizacao_cliente()
+    public async Task Atualizar_pelo_dono_nao_muda_o_modo()
     {
         var repo = new FakeBarracaRepository();
         var b = Nova("A", Guid.NewGuid());
-        b.LocalizacaoCliente = true;
+        b.Modo = ModoPraia.Tranquila;
         repo.Barracas.Add(b);
 
         var r = await new BarracaService(repo).AtualizarAsync(b.Id,
             new Api.Dtos.BarracaRequest("Novo nome", null, null, "Praia", "Cidade", "SP", null, null, null, null),
             PapelNaBarraca.Dono);
 
-        Assert.True(b.LocalizacaoCliente);
-        Assert.True(r!.LocalizacaoCliente);
+        Assert.Equal(ModoPraia.Tranquila, b.Modo);
+        Assert.Equal("tranquila", r!.Modo);
     }
 
     private static Barraca Nova(string nome, Guid donoId) => new()

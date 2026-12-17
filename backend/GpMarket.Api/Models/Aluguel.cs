@@ -14,6 +14,8 @@ public class Aluguel
     public string? ClienteTelefone { get; set; }
     /// <summary>"Cliente #07": recomeça todo dia (Brasília), por barraca. Null nos aluguéis antigos.</summary>
     public short? NumeroDoDia { get; set; }
+    /// <summary>Modo da barraca quando o aluguel foi criado; nunca muda.</summary>
+    public ModoPraia Modo { get; set; } = ModoPraia.Lotada;
 
     // Vazios até o cliente compartilhar a localização.
     public double? Latitude { get; set; }

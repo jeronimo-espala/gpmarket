@@ -35,7 +35,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasConversion(new EnumTextoConverter<TipoChavePix>(EnumTextos.TipoChavePix));
             e.Property(b => b.PixChave).HasColumnName("pix_chave").HasMaxLength(77);
             e.Property(b => b.Ativa).HasColumnName("ativa").HasDefaultValue(true);
-            e.Property(b => b.LocalizacaoCliente).HasColumnName("localizacao_cliente").HasDefaultValue(false);
+            e.Property(b => b.Modo).HasColumnName("modo").HasMaxLength(20)
+                .HasConversion(new EnumTextoConverter<ModoPraia>(EnumTextos.ModoPraia)).HasDefaultValue(ModoPraia.Lotada);
             e.Property(b => b.CriadoEm).HasColumnName("criado_em");
             e.Property(b => b.AtualizadoEm).HasColumnName("atualizado_em");
             e.Property(b => b.DonoId).HasColumnName("dono_id");
@@ -124,6 +125,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(a => a.LocalizacaoOrigem).HasColumnName("localizacao_origem").HasMaxLength(20)
                 .HasConversion(new EnumTextoConverter<OrigemLocalizacao>(EnumTextos.OrigemLocalizacao));
             e.Property(a => a.LocalizacaoEm).HasColumnName("localizacao_em");
+            e.Property(a => a.Modo).HasColumnName("modo").HasMaxLength(20)
+                .HasConversion(new EnumTextoConverter<ModoPraia>(EnumTextos.ModoPraia)).HasDefaultValue(ModoPraia.Lotada);
             e.Property(a => a.Status).HasColumnName("status").HasMaxLength(20)
                 .HasConversion(new EnumTextoConverter<StatusAluguel>(EnumTextos.StatusAluguel));
             e.Property(a => a.IniciadoEm).HasColumnName("iniciado_em");

@@ -17,8 +17,8 @@ public class Barraca
     public TipoChavePix? PixTipoChave { get; set; }
     public string? PixChave { get; set; } // já normalizada para o tipo (ver Services/ChavePix.cs)
     public bool Ativa { get; set; } = true;
-    /// <summary>Se o cliente envia a localização pelo link do aluguel. Só o admin muda.</summary>
-    public bool LocalizacaoCliente { get; set; }
+    /// <summary>Modo do dia, escolhido pelo dono. Cada aluguel copia o modo ao nascer.</summary>
+    public ModoPraia Modo { get; set; } = ModoPraia.Lotada;
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }
     public Guid DonoId { get; set; }
@@ -36,4 +36,11 @@ public enum TipoChavePix
     Email,
     Telefone,
     Aleatoria
+}
+
+/// <summary>Lotada: só o QR do Pix. Tranquila: nome, celular e página do cliente.</summary>
+public enum ModoPraia
+{
+    Lotada,
+    Tranquila
 }

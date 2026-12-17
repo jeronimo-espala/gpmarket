@@ -57,6 +57,12 @@ public static class EnumTextos
         [PlataformaDispositivo.Ios] = "ios",
     };
 
+    public static readonly IReadOnlyDictionary<ModoPraia, string> ModoPraia = new Dictionary<ModoPraia, string>
+    {
+        [Models.ModoPraia.Lotada] = "lotada",
+        [Models.ModoPraia.Tranquila] = "tranquila",
+    };
+
     public static readonly IReadOnlyDictionary<PapelUsuario, string> PapelUsuario = new Dictionary<PapelUsuario, string>
     {
         [Models.PapelUsuario.Admin] = "admin",

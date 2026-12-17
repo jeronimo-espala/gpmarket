@@ -15,11 +15,12 @@ public class AluguelServiceLocalizacaoTests
 
     private Aluguel NovoAluguel(bool localizacao)
     {
-        var barraca = new Barraca { Id = Guid.NewGuid(), Nome = "Barraca", Praia = "Praia", LocalizacaoCliente = localizacao };
+        var barraca = new Barraca { Id = Guid.NewGuid(), Nome = "Barraca", Praia = "Praia" };
         var a = new Aluguel
         {
             Id = Guid.NewGuid(), BarracaId = barraca.Id, Barraca = barraca, CodigoAcesso = Codigo,
             Status = StatusAluguel.Ativo, IniciadoEm = DateTime.UtcNow.AddHours(-1),
+            Modo = localizacao ? ModoPraia.Tranquila : ModoPraia.Lotada,
         };
         repo.Alugueis.Add(a);
         return a;
@@ -47,7 +48,7 @@ public class AluguelServiceLocalizacaoTests
         var r = await Service.RegistrarLocalizacaoAsync(Codigo, Local());
 
         Assert.Equal(TipoFalha.Conflito, r.Falha);
-        Assert.Equal("Esta barraca não usa a localização do cliente.", r.Mensagem);
+        Assert.Equal("Este aluguel não usa a localização do cliente.", r.Mensagem);
         Assert.Null(a.Latitude);
     }
 

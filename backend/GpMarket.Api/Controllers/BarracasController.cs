@@ -31,4 +31,10 @@ public class BarracasController(IBarracaService service) : ControllerBase
         var barraca = await service.AtualizarAsync(id, request, HttpContext.PapelNaBarraca());
         return barraca is null ? NotFound() : Ok(barraca);
     }
+
+    // Só o dono troca o modo do dia; vale para a barraca toda até alguém trocar de novo.
+    [HttpPut("{id:guid}/modo")]
+    [AcessoBarraca(OrigemBarraca.Barraca, "id", soDono: true)]
+    public async Task<ActionResult<BarracaResponse>> TrocarModo(Guid id, TrocarModoRequest request)
+        => this.Responder(await service.TrocarModoAsync(id, request.Modo, HttpContext.PapelNaBarraca()));
 }

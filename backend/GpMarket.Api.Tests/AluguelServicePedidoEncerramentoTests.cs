@@ -13,12 +13,12 @@ public class AluguelServicePedidoEncerramentoTests
     private readonly FakeFilaNotificacoes fila = new();
     private AluguelService Service => new(repo, new ConfigurationBuilder().Build(), fila);
 
-    private Aluguel NovoAluguel(StatusAluguel status = StatusAluguel.Ativo)
+    private Aluguel NovoAluguel(StatusAluguel status = StatusAluguel.Ativo, ModoPraia modo = ModoPraia.Tranquila)
     {
         var a = new Aluguel
         {
             Id = Guid.NewGuid(), BarracaId = Guid.NewGuid(), CodigoAcesso = Codigo, ClienteNome = "João",
-            Status = status, IniciadoEm = DateTime.UtcNow.AddHours(-1),
+            Status = status, IniciadoEm = DateTime.UtcNow.AddHours(-1), Modo = modo,
         };
         repo.Alugueis.Add(a);
         return a;
@@ -66,6 +66,19 @@ public class AluguelServicePedidoEncerramentoTests
         var r = await Service.PedirEncerramentoAsync(Codigo);
 
         Assert.False(r.Sucesso);
+        Assert.Empty(fila.Avisos);
+    }
+
+    [Fact]
+    public async Task PedirEncerramento_em_aluguel_lotado_da_conflito()
+    {
+        var a = NovoAluguel(modo: ModoPraia.Lotada);
+
+        var r = await Service.PedirEncerramentoAsync(Codigo);
+
+        Assert.Equal(TipoFalha.Conflito, r.Falha);
+        Assert.Equal("Este aluguel não usa a página do cliente.", r.Mensagem);
+        Assert.Null(a.EncerramentoSolicitadoEm);
         Assert.Empty(fila.Avisos);
     }
 }

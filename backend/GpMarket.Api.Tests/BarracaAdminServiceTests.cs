@@ -19,48 +19,6 @@ public class BarracaAdminServiceTests
     private static BarracaAdminRequest Req(Guid donoId, params Guid[] ajudantes) =>
         new(new("Barraca X", null, null, "Praia", "Santos", "sp", null, null, null, null), donoId, [.. ajudantes]);
 
-    private static BarracaAdminRequest ReqLocalizacao(Guid donoId, bool? localizacao) =>
-        Req(donoId) with { LocalizacaoCliente = localizacao };
-
-    [Fact]
-    public async Task Criar_admin_sem_campo_nasce_desligada()
-    {
-        var r = await Service.CriarAsync(ReqLocalizacao(Dono().Id, null));
-
-        Assert.False(r.Valor!.LocalizacaoCliente);
-        Assert.False(Assert.Single(barracas.Barracas).LocalizacaoCliente);
-    }
-
-    [Fact]
-    public async Task Criar_admin_com_campo_true_liga()
-    {
-        var r = await Service.CriarAsync(ReqLocalizacao(Dono().Id, true));
-
-        Assert.True(r.Valor!.LocalizacaoCliente);
-    }
-
-    [Fact]
-    public async Task Atualizar_admin_sem_campo_mantem_localizacao()
-    {
-        var dono = Dono();
-        var id = (await Service.CriarAsync(ReqLocalizacao(dono.Id, true))).Valor!.Id;
-
-        var r = await Service.AtualizarAsync(id, ReqLocalizacao(dono.Id, null));
-
-        Assert.True(r.Valor!.LocalizacaoCliente);
-    }
-
-    [Fact]
-    public async Task Atualizar_admin_com_false_desliga()
-    {
-        var dono = Dono();
-        var id = (await Service.CriarAsync(ReqLocalizacao(dono.Id, true))).Valor!.Id;
-
-        var r = await Service.AtualizarAsync(id, ReqLocalizacao(dono.Id, false));
-
-        Assert.False(r.Valor!.LocalizacaoCliente);
-    }
-
     [Fact]
     public async Task Criar_grava_barraca_normalizada_com_dono_e_ajudantes()
     {

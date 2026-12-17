@@ -10,6 +10,12 @@ public class AluguelRepository(AppDbContext db) : IAluguelRepository
     public Task<bool> BarracaExisteAsync(Guid barracaId) =>
         db.Barracas.AnyAsync(b => b.Id == barracaId);
 
+    public async Task<ModoPraia?> ObterModoDaBarracaAsync(Guid barracaId) =>
+        await db.Barracas.AsNoTracking()
+            .Where(b => b.Id == barracaId)
+            .Select(b => (ModoPraia?)b.Modo)
+            .FirstOrDefaultAsync();
+
     public Task<List<BarracaItem>> ListarItensAtivosComPrecosAsync(Guid barracaId) =>
         db.BarracaItens.AsNoTracking()
             .Where(i => i.BarracaId == barracaId && i.Ativo)

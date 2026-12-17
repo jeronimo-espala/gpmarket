@@ -16,10 +16,12 @@ public record BarracaResponse(
     string? PixTipoChave,
     string? PixChave,
     bool Ativa,
-    bool LocalizacaoCliente,
+    string Modo,
     DateTime CriadoEm,
     DateTime AtualizadoEm,
     string MeuPapel);
+
+public record TrocarModoRequest([Required] string Modo);
 
 public record BarracaRequest(
     [Required, StringLength(120, MinimumLength = 2)] string Nome,

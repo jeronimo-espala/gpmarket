@@ -35,8 +35,7 @@ public record UsuarioResumo(Guid Id, string Nome, string Usuario);
 public record BarracaAdminRequest(
     [Required] BarracaRequest Barraca,
     [Required] Guid DonoId,
-    [Required] List<Guid> AjudanteIds,
-    bool? LocalizacaoCliente = null); // nulo: ao criar fica desligada; ao atualizar mantém
+    [Required] List<Guid> AjudanteIds);
 
 public record BarracaAdminResponse(
     Guid Id,
@@ -51,7 +50,6 @@ public record BarracaAdminResponse(
     string? PixTipoChave,
     string? PixChave,
     bool Ativa,
-    bool LocalizacaoCliente,
     DateTime CriadoEm,
     DateTime AtualizadoEm,
     UsuarioResumo Dono,

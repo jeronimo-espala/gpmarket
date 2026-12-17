@@ -11,4 +11,7 @@ public interface IBarracaService
 
     /// <returns>null quando a barraca não existe.</returns>
     Task<BarracaResponse?> AtualizarAsync(Guid id, BarracaRequest request, PapelNaBarraca papel);
+
+    /// <summary>Só o dono troca; vale para a barraca toda até alguém trocar de novo.</summary>
+    Task<Resultado<BarracaResponse>> TrocarModoAsync(Guid id, string modo, PapelNaBarraca papel);
 }

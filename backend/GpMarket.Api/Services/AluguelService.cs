@@ -43,7 +43,7 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
 
     public async Task<Resultado<AluguelResponse>> CriarAsync(Guid barracaId, Guid usuarioId, CriarAluguelRequest request)
     {
-        if (!await repository.BarracaExisteAsync(barracaId))
+        if (await repository.ObterModoDaBarracaAsync(barracaId) is not { } modo)
             return Resultado<AluguelResponse>.Erro(TipoFalha.NaoEncontrado, "Barraca não encontrada.");
 
         var precos = (await repository.ObterPrecosAsync(request.Itens.Select(i => i.PrecoId)))
@@ -96,6 +96,7 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
             CodigoAcesso = await GerarCodigoAcessoAsync(),
             ClienteNome = Limpar(request.ClienteNome),
             ClienteTelefone = Limpar(request.ClienteTelefone),
+            Modo = modo,
             Status = StatusAluguel.Ativo,
             IniciadoEm = agora,
             FormaPagamento = forma,
@@ -295,7 +296,7 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
 
         return Resultado<AluguelPublicoResponse>.Ok(new AluguelPublicoResponse(
             aluguel.Barraca!.Nome, aluguel.Barraca.Praia, EnumTextos.StatusAluguel[aluguel.Status],
-            aluguel.Barraca.LocalizacaoCliente, aluguel.Latitude is not null, aluguel.EncerramentoSolicitadoEm, itens,
+            aluguel.Modo == ModoPraia.Tranquila, aluguel.Latitude is not null, aluguel.EncerramentoSolicitadoEm, itens,
             PagamentoPublico.Montar(aluguel)));
     }
 
@@ -304,8 +305,8 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
         var (aluguel, falha) = await ObterAtivoPorCodigoAsync(codigoAcesso);
         if (aluguel is null)
             return Resultado<bool>.Erro(falha!.Value.Tipo, falha.Value.Mensagem);
-        if (!aluguel.Barraca!.LocalizacaoCliente)
-            return Resultado<bool>.Erro(TipoFalha.Conflito, "Esta barraca não usa a localização do cliente.");
+        if (aluguel.Modo != ModoPraia.Tranquila)
+            return Resultado<bool>.Erro(TipoFalha.Conflito, "Este aluguel não usa a localização do cliente.");
 
         var agora = DateTime.UtcNow;
         aluguel.Latitude = request.Latitude;
@@ -324,6 +325,8 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
         var (aluguel, falha) = await ObterAtivoPorCodigoAsync(codigoAcesso);
         if (aluguel is null)
             return Resultado<bool>.Erro(falha!.Value.Tipo, falha.Value.Mensagem);
+        if (aluguel.Modo != ModoPraia.Tranquila)
+            return Resultado<bool>.Erro(TipoFalha.Conflito, "Este aluguel não usa a página do cliente.");
 
         // Pedir de novo não muda a hora: vale o primeiro pedido (não dá para empurrar o fim).
         if (aluguel.EncerramentoSolicitadoEm is null)
@@ -419,7 +422,7 @@ public class AluguelService(IAluguelRepository repository, IConfiguration config
 
         return new AluguelResponse(
             a.Id, a.BarracaId, a.CodigoAcesso, LinkCliente(a.CodigoAcesso),
-            a.ClienteNome, a.ClienteTelefone, a.NumeroDoDia, EnumTextos.StatusAluguel[a.Status],
+            a.ClienteNome, a.ClienteTelefone, a.NumeroDoDia, EnumTextos.ModoPraia[a.Modo], EnumTextos.StatusAluguel[a.Status],
             a.Latitude, a.Longitude, a.PrecisaoMetros,
             a.LocalizacaoOrigem is null ? null : EnumTextos.OrigemLocalizacao[a.LocalizacaoOrigem.Value],
             a.LocalizacaoEm, a.IniciadoEm, a.FinalizadoEm, a.EncerramentoSolicitadoEm, a.ValorTotal, calculado,

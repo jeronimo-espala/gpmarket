@@ -33,6 +33,23 @@ public class BarracaService(IBarracaRepository repository) : IBarracaService
         return ToResponse(barraca, papel);
     }
 
+    public async Task<Resultado<BarracaResponse>> TrocarModoAsync(Guid id, string modo, PapelNaBarraca papel)
+    {
+        var escolhido = EnumTextos.ModoPraia.Where(p => p.Value == (modo ?? "").Trim().ToLowerInvariant())
+            .Select(p => (ModoPraia?)p.Key).FirstOrDefault();
+        if (escolhido is null)
+            return Resultado<BarracaResponse>.Erro(TipoFalha.Invalido, "Modo inválido. Use lotada ou tranquila.");
+
+        var barraca = await repository.ObterPorIdAsync(id);
+        if (barraca is null)
+            return Resultado<BarracaResponse>.Erro(TipoFalha.NaoEncontrado, "Barraca não encontrada.");
+
+        barraca.Modo = escolhido.Value;
+        barraca.AtualizadoEm = DateTime.UtcNow;
+        await repository.AtualizarAsync(barraca);
+        return Resultado<BarracaResponse>.Ok(ToResponse(barraca, papel));
+    }
+
     // Regras de negócio / normalização dos dados
     internal static void Aplicar(Barraca b, BarracaRequest r, DateTime agora)
     {
@@ -53,6 +70,6 @@ public class BarracaService(IBarracaRepository repository) : IBarracaService
         b.Id, b.Nome, b.Descricao, b.Telefone, b.Praia, b.Cidade, b.Estado,
         b.Latitude, b.Longitude,
         b.PixTipoChave is { } tipo ? EnumTextos.TipoChavePix[tipo] : null, b.PixChave,
-        b.Ativa, b.LocalizacaoCliente, b.CriadoEm, b.AtualizadoEm,
+        b.Ativa, EnumTextos.ModoPraia[b.Modo], b.CriadoEm, b.AtualizadoEm,
         papel == PapelNaBarraca.Dono ? "dono" : "ajudante");
 }
