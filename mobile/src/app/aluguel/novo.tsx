@@ -9,10 +9,13 @@ import { Botao } from '../../components/Botao';
 import { Campo } from '../../components/Campo';
 import { Contador } from '../../components/Contador';
 import { Escolha as EscolhaBotoes } from '../../components/Escolha';
+import { barracasApi } from '../../api/barracas';
 import { Tela } from '../../components/Tela';
 import { lerValor, nomeModalidade, reais, valorParaCampo } from '../../lib/formato';
 import { FORMAS, valorPrimeiroBloco } from '../../lib/pagamento';
 import { lerUltimaForma, salvarUltimaForma } from '../../lib/formaLembrada';
+import { celularCompleto } from '../../lib/celular';
+import { ModoPraia, destinoDepoisDeCriar, modoDe } from '../../lib/modoPraia';
 import { deixarAviso } from '../../lib/avisoPendente';
 import { nomeDoAluguel } from '../../lib/nomeAluguel';
 import { textoLivres } from '../../lib/estoque';
@@ -29,6 +32,9 @@ export default function NovoAluguel() {
   const router = useRouter();
   const [itens, setItens] = useState<Disponibilidade[] | null>(null);
   const [escolhas, setEscolhas] = useState<Record<string, Escolha>>({});
+  const [modo, setModo] = useState<ModoPraia | null>(null);
+  const [cliente, setCliente] = useState('');
+  const [telefone, setTelefone] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [tentou, setTentou] = useState(false);
@@ -54,6 +60,15 @@ export default function NovoAluguel() {
       .catch((e) => setErro(mensagemDe(e)));
   };
   useEffect(carregar, [barracaId]);
+  useEffect(() => {
+    // Se falhar, vale como lotada: não trava a criação do aluguel.
+    barracasApi
+      .obter(barracaId)
+      .then((b) => setModo(modoDe(b.modo)))
+      .catch(() => setModo('lotada'));
+  }, [barracaId]);
+  const tranquila = modo === 'tranquila';
+  const faltaDdd = tranquila && telefone.trim() !== '' && !celularCompleto(telefone);
 
   const escolher = (item: Disponibilidade, preco: OpcaoPreco) => {
     Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Segment_Tick).catch(() => {});
@@ -81,15 +96,15 @@ export default function NovoAluguel() {
 
   const alugar = async () => {
     setTentou(true);
-    if (!linhas.length || valorInvalido || pagoInvalido) return;
+    if (!linhas.length || valorInvalido || pagoInvalido || faltaDdd) return;
     setSalvando(true);
     setErro(null);
     try {
       const novo = await alugueisApi.criar(barracaId, {
         // Na correria da praia ninguém digita: o aluguel vira "Cliente #07". O celular, se
         // o dono quiser mandar o Pix pelo WhatsApp, entra na tela do Pix.
-        clienteNome: null,
-        clienteTelefone: null,
+        clienteNome: tranquila ? cliente.trim() || null : null,
+        clienteTelefone: tranquila ? telefone.trim() || null : null,
         itens: linhas.map(([, e]) => ({
           precoId: e.preco.id,
           quantidade: e.quantidade,
@@ -103,9 +118,17 @@ export default function NovoAluguel() {
       if (Platform.OS === 'android') Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm).catch(() => {});
       else Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       if (agora) salvarUltimaForma(forma);
-      if (agora && forma === 'pix') {
+      const destino = destinoDepoisDeCriar(modoDe(novo.modo), agora, forma);
+      if (destino === 'pix') {
         // Uma etapa só: o QR do Pix, com o "Recebi" e o envio pelo WhatsApp.
         router.replace({ pathname: '/aluguel/[id]/pix', params: { id: novo.id, receber: '1' } });
+      } else if (destino === 'qr') {
+        const receber = agora && forma === 'pix';
+        router.replace(
+          receber
+            ? { pathname: '/aluguel/[id]/qr', params: { id: novo.id, receber: '1' } }
+            : { pathname: '/aluguel/[id]/qr', params: { id: novo.id } },
+        );
       } else {
         // Sem QR: a barraca mostra o número para o dono falar ao cliente.
         deixarAviso(`${nomeDoAluguel(novo)} criado`);
@@ -170,6 +193,24 @@ export default function NovoAluguel() {
             mostrarErro={tentou}
           />
         ))}
+
+        {!!itens?.length && tranquila && (
+          <View style={styles.cliente}>
+            <Text style={styles.secao}>Cliente</Text>
+            <Text style={styles.secaoAjuda}>Opcional. O nome aparece na ficha e o celular serve para o WhatsApp.</Text>
+            <Campo rotulo="Nome" placeholder="Ex.: João, guarda-sol azul" value={cliente} onChangeText={setCliente} maxLength={120} />
+            <Campo
+              rotulo="Celular"
+              placeholder="(21) 99999-0000"
+              value={telefone}
+              onChangeText={setTelefone}
+              keyboardType="phone-pad"
+              maxLength={20}
+              erro={tentou && faltaDdd}
+              ajuda={tentou && faltaDdd ? 'Coloque o DDD, ex.: (21) 99999-0000.' : undefined}
+            />
+          </View>
+        )}
 
         {!!itens?.length && (
           <View style={styles.cliente}>

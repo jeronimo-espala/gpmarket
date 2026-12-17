@@ -5,6 +5,9 @@ import * as Haptics from 'expo-haptics';
 import { Aluguel, alugueisApi } from '../../../api/alugueis';
 import { mensagemDe } from '../../../api/http';
 import { Aviso } from '../../../components/Aviso';
+import { barracasApi } from '../../../api/barracas';
+import { Escolha } from '../../../components/Escolha';
+import { ModoPraia, ROTULO_MODO, modoDe } from '../../../lib/modoPraia';
 import { pegarAviso } from '../../../lib/avisoPendente';
 import { Botao } from '../../../components/Botao';
 import { FichaAluguel } from '../../../features/aluguel/FichaAluguel';
@@ -36,6 +39,9 @@ export default function NaRua() {
   const [alugueis, setAlugueis] = useState<Aluguel[] | null>(null);
   const [aReceber, setAReceber] = useState<Aluguel[]>([]);
   const [erro, setErro] = useState<string | null>(null);
+  const [modo, setModo] = useState<ModoPraia>(modoDe(barraca.modo));
+  const [erroModo, setErroModo] = useState<string | null>(null);
+  const trocando = useRef(false);
   // Pedidos já vistos, para vibrar só quando chega um novo (e não na primeira carga).
   const pedidosVistos = useRef<Set<string> | null>(null);
 
@@ -44,7 +50,11 @@ export default function NaRua() {
       try {
         // A faixa é um extra: se esta busca falhar, a lista de ativos segue funcionando.
         const encerrados = alugueisApi.encerradosAReceber(barraca.id).catch(() => null);
+        // O modo também é um extra: se falhar, fica o último conhecido.
+        const modoAtual = barracasApi.obter(barraca.id).then((b) => b.modo).catch(() => null);
         const lista = await alugueisApi.listar(barraca.id, 'ativo');
+        const m = await modoAtual;
+        if (m && !trocando.current) setModo(modoDe(m));
         const pendentes = await encerrados;
         if (pendentes) setAReceber(pendentes);
         const pedidos = new Set(lista.filter((a) => a.encerramentoSolicitadoEm).map((a) => a.id));
@@ -82,6 +92,22 @@ export default function NaRua() {
   );
   const { puxando, aoPuxar } = usePuxarParaAtualizar(carregar);
 
+  const trocarModo = async (novo: ModoPraia) => {
+    if (novo === modo || trocando.current) return;
+    const antes = modo;
+    trocando.current = true;
+    setErroModo(null);
+    setModo(novo);
+    try {
+      await barracasApi.trocarModo(barraca.id, novo);
+    } catch (e) {
+      setModo(antes);
+      setErroModo(mensagemDe(e));
+    } finally {
+      trocando.current = false;
+    }
+  };
+
   const total = alugueis?.reduce((s, a) => s + valorAte(a.itens, a.iniciadoEm, fimDaCobranca(a, agora)), 0) ?? 0;
   const somaAReceber = aReceber.reduce((s, a) => s + (a.valorTotal ?? 0), 0);
   const textoFaixa = `${aReceber.length} ${aReceber.length === 1 ? 'encerrado sem receber' : 'encerrados sem receber'} · ${reais(somaAReceber)}`;
@@ -99,6 +125,18 @@ export default function NaRua() {
         ListHeaderComponent={
           <>
             {erro && <Aviso texto={erro} />}
+            {erroModo && <Aviso texto={erroModo} />}
+            {barraca.meuPapel === 'dono' ? (
+              <Escolha
+                compacto
+                opcoes={(['lotada', 'tranquila'] as const).map((m) => ({ valor: m, rotulo: ROTULO_MODO[m] }))}
+                valor={modo}
+                onChange={trocarModo}
+              />
+            ) : (
+              <Text style={styles.modoAtual}>{ROTULO_MODO[modo]}</Text>
+            )}
+            <View style={{ height: space.sm }} />
             {recado && (
               <View style={styles.recado} accessibilityLiveRegion="polite" accessibilityRole="alert">
                 <Text style={styles.recadoTexto}>{recado}</Text>
@@ -163,6 +201,7 @@ export default function NaRua() {
 }
 
 const styles = StyleSheet.create({
+  modoAtual: { fontFamily: fonts.textoForte, fontSize: size.pequeno, color: colors.tintaSuave, marginBottom: space.sm },
   recado: { backgroundColor: colors.pago, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 16, marginBottom: space.sm },
   recadoTexto: { fontFamily: fonts.numero, fontSize: 24, color: colors.papel, textAlign: 'center' },
   lista: { paddingHorizontal: space.md, paddingTop: space.xs, paddingBottom: space.md },

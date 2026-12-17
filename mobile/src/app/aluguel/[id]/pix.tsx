@@ -23,6 +23,7 @@ import { Toldo } from '../../../components/Toldo';
 import { reais } from '../../../lib/formato';
 import { nomeDoAluguel } from '../../../lib/nomeAluguel';
 import { celularCompleto } from '../../../lib/celular';
+import { mensagemPixWhatsApp, modoDe } from '../../../lib/modoPraia';
 import { chaveParaMostrar, pixCopiaECola } from '../../../lib/pix';
 import { abrirWhatsApp } from '../../../lib/whatsapp';
 import { colors, fonts, size, space } from '../../../theme';
@@ -96,14 +97,13 @@ export default function PixAluguel() {
       : null;
 
   const mensagem = () =>
-    [
-      `Olá! Seu aluguel na ${barraca!.nome} ficou em ${reais(valor)}.`,
-      '',
-      `Pix: ${chaveParaMostrar(barraca!.pixTipoChave!, barraca!.pixChave!)}`,
-      '',
-      'Ou use o Pix copia e cola:',
-      codigo!,
-    ].join('\n');
+    mensagemPixWhatsApp({
+      barracaNome: barraca!.nome,
+      valor,
+      chave: chaveParaMostrar(barraca!.pixTipoChave!, barraca!.pixChave!),
+      codigo: codigo!,
+      link: modoDe(aluguel?.modo) === 'tranquila' ? aluguel?.linkCliente : null,
+    });
 
   const comecarEnvio = () => {
     setCelular(aluguel?.clienteTelefone ?? '');
