@@ -1,5 +1,6 @@
 import { request } from './http';
 import type { TipoChavePix } from '../lib/pix';
+import type { ModoPraia } from '../lib/modoPraia';
 
 export type Barraca = {
   id: string;
@@ -16,14 +17,15 @@ export type Barraca = {
   pixChave: string | null;
   ativa: boolean;
   /** Se o cliente envia a localização pelo link do aluguel. Só o admin muda. */
-  localizacaoCliente: boolean;
+  /** "lotada" ou "tranquila"; use modoDe() para ler. */
+  modo: string;
   criadoEm: string;
   atualizadoEm: string;
   /** Papel de quem está logado nesta barraca. */
   meuPapel: 'dono' | 'ajudante';
 };
 
-export type BarracaInput = Omit<Barraca, 'id' | 'criadoEm' | 'atualizadoEm' | 'meuPapel' | 'localizacaoCliente'>;
+export type BarracaInput = Omit<Barraca, 'id' | 'criadoEm' | 'atualizadoEm' | 'meuPapel' | 'modo'>;
 
 export const barracasApi = {
   listar: (busca?: string) =>
@@ -31,4 +33,6 @@ export const barracasApi = {
   obter: (id: string) => request<Barraca>(`/api/barracas/${id}`),
   atualizar: (id: string, data: BarracaInput) =>
     request<Barraca>(`/api/barracas/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  trocarModo: (id: string, modo: ModoPraia) =>
+    request<Barraca>(`/api/barracas/${id}/modo`, { method: 'PUT', body: JSON.stringify({ modo }) }),
 };

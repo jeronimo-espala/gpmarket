@@ -33,6 +33,8 @@ export type Aluguel = {
   finalizadoEm: string | null;
   /** "Cliente #07": recomeça todo dia, por barraca. null nos aluguéis antigos. */
   numeroDoDia: number | null;
+  /** Modo da barraca quando o aluguel nasceu: "lotada" ou "tranquila". */
+  modo: string;
   /** O cliente pediu pela página do QR para encerrar: o tempo cobrado para aqui. */
   encerramentoSolicitadoEm: string | null;
   /** Valor cobrado (finalizado). */
