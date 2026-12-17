@@ -1,5 +1,5 @@
 import type { FormaPagamento } from '../api/alugueis';
-import { reais } from './formato';
+import { reais } from './formato.ts';
 
 export type ModoPraia = 'lotada' | 'tranquila';
 
