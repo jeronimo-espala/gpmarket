@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { reais } from './formato.ts';
 import { modoDe, ROTULO_MODO, destinoDepoisDeCriar, mensagemPixWhatsApp } from './modoPraia.ts';
 
 test('modoDe: só "tranquila" é tranquila', () => {
@@ -30,7 +31,7 @@ const base = { barracaNome: 'Barraca do Zé', valor: 25, chave: '(11) 91234-5678
 
 test('mensagemPixWhatsApp: sem link', () => {
   const m = mensagemPixWhatsApp(base).split('\n');
-  assert.match(m[0], /^Olá! Seu aluguel na Barraca do Zé ficou em R\$\s?25,00\.$/);
+  assert.equal(m[0], `Olá! Seu aluguel na Barraca do Zé ficou em ${reais(25)}.`);
   assert.deepEqual(m.slice(1), ['', 'Pix: (11) 91234-5678', '', 'Ou use o Pix copia e cola:', '000201abc']);
 });
 
